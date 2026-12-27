@@ -4,7 +4,9 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -49,7 +51,12 @@ sealed interface Page {
     data object Alerts : Page
     data class Calendar(val day: LocalDate = LocalDate.now(),val title: String? = null,val start: Long? = null) : Page
     data class Detail(val id: Long) : Page
-    data class Edit(val task: Todo? = null,val source: Entry? = null) : Page
+    // Keep the unsaved draft while the user visits permission settings or a linked record.
+    class Edit(val task: Todo? = null,val source: Entry? = null) : Page {
+        var title by mutableStateOf(task?.title ?: source?.takeUnless { it.hidden }?.heading.orEmpty())
+        var must by mutableStateOf(task?.must ?: true)
+        var due by mutableStateOf(task?.due)
+    }
 }
 
 fun Long.whenText(pattern: String = "HH:mm"): String = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault())
@@ -60,6 +67,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (android.os.Build.VERSION.SDK_INT>=29) window.isNavigationBarContrastEnforced=false
         if (savedInstanceState == null) receive(intent)
         setContent { BookApp(vm) }
     }
@@ -88,6 +96,7 @@ class BookModel(app: Application) : AndroidViewModel(app) {
     private val pendingShares = ArrayDeque<Incoming>()
     private var request = UUID.randomUUID().toString()
     var scroll by mutableIntStateOf(0)
+    var scrollToNote = false
     fun go(page: Page) { if (pages.last() != page) pages.add(page) }
     fun back() { if (pages.size > 1) pages.removeAt(pages.lastIndex) }
     fun home() { while (pages.size > 1) back() }
@@ -129,7 +138,11 @@ class BookModel(app: Application) : AndroidViewModel(app) {
                     if (!privateEntry && files.any { Rules.sensitive(it.name) }) sensitive=true
                     throw e
                 }
-                sending=false; clear(); scroll++
+                sending=false; clear()
+                if (receipt.original || receipt.counted==0) {
+                    scrollToNote=receipt.original
+                    scroll++
+                }
                 val reused = receipt.reused
                 if (receipt.ask.isNotEmpty()) { asking=true; suggest(receipt.ask) }
                 if (reused!=null) info("已有一件未完成的事", "另建一件") {
@@ -155,7 +168,7 @@ class BookModel(app: Application) : AndroidViewModel(app) {
                 for ((key,title) in result) {
                     if (key !in words || key in meanings || Rules.sensitive(title)) continue
                     val p = db.state.value?.pending?.find { it.token==key } ?: continue
-                    if (p.onlyCount || p.draft.isNotBlank()) continue
+                    if (p.onlyCount || (p.draft.isNotBlank() && p.draft!=Rules.hints[key])) continue
                     db.draft(key,Meaning(title,false))
                 }
             } catch(e: CancellationException) { throw e }
@@ -175,6 +188,7 @@ class BookModel(app: Application) : AndroidViewModel(app) {
             resolve(picked)
             picked.keys.forEach { meanings.remove(it) }
             asking = !state.value?.pending.isNullOrEmpty()
+            if(picked.values.any { !it.onlyCount }) { scrollToNote=false; scroll++ }
         }
     }
 }
@@ -189,6 +203,13 @@ private val Dark = darkColorScheme(primary=Color(0xFF86D5C6),onPrimary=Color(0xF
 private fun BookApp(vm: BookModel) {
     val snap by vm.db.state.collectAsStateWithLifecycle()
     val page=vm.pages.last()
+    val window=LocalActivity.current?.window
+    val protect=page==Page.Models || vm.sensitive ||
+        (page is Page.Detail && snap?.entries?.any {it.id==page.id && it.hidden}==true)
+    DisposableEffect(window,protect) {
+        if(protect) window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { if(protect) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
     val snackbar=remember { SnackbarHostState() }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     BackHandler(enabled=page!=Page.Home) { vm.back() }
@@ -233,7 +254,7 @@ private fun BookApp(vm: BookModel) {
                             is Page.Detail -> Detail(vm,data,page.id)
                         }
                     }
-                    SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter))
+                    SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter).padding(bottom=if(page==Page.Home) 82.dp else 0.dp))
                 }
             }
         }

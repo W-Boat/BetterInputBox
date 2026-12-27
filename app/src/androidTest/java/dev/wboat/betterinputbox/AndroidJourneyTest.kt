@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Calendars
@@ -41,8 +43,10 @@ class AndroidJourneyTest {
     }
 
     private fun screenshot(name: String) {
+        ui.mainClock.advanceTimeBy(900)
         ui.waitForIdle()
         instrument.waitForIdleSync()
+        instrument.uiAutomation.waitForIdle(240,5_000)
         val fd = instrument.uiAutomation.executeShellCommand("screencap -p /data/local/tmp/bib/$name.png")
         ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
     }
@@ -71,11 +75,21 @@ class AndroidJourneyTest {
         val point = layout.getBoundingBox(layout.layoutInput.text.text.indexOf("取快递")).center
         line.performTouchInput { click(point) }
         ui.waitUntil(5_000) { snapshot.todos.any { it.word=="快递" && it.done } }
-        runBlocking { journal.capture("河边的风很舒服，想在这里再走一会儿。") }
-        ui.waitForIdle()
+        val note="河边的风很舒服，想在这里再走一会儿。"
+        runBlocking { journal.capture(note) }
+        ui.waitUntil(8_000) { ui.onAllNodesWithText(note).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("已做完 1 件").assertIsDisplayed()
+        ui.onNodeWithText(note).assertIsDisplayed()
         screenshot("today")
         line.performTouchInput { click(point) }
         ui.waitUntil(5_000) { snapshot.todos.none { it.word=="快递" && it.done } }
+        line.performTouchInput { longClick(point) }
+        ui.onNodeWithText("编辑事项").assertIsDisplayed()
+        ui.onNodeWithContentDescription("返回").performClick()
+        ui.onNodeWithText("以前").performClick()
+        ui.onNodeWithContentDescription("上个月").assertIsDisplayed()
+        screenshot("history")
+        ui.onNodeWithText("今天").performClick()
         runBlocking {
             assertNotNull(journal.capture("洗").reused)
             val old = snapshot.todos.single { it.word=="洗" }
@@ -92,13 +106,28 @@ class AndroidJourneyTest {
             assertEquals(start+21,snapshot.entries.size)
             assertEquals(2,snapshot.todos.count {it.word=="洗"})
             assertFalse(AppBridge.capture(app,"取件码 0000"))
+            journal.changeWord("洗",Meaning("清洗水杯",false))
+            journal.capture("洗")
+            assertTrue(snapshot.todos.any { it.word=="洗" && it.title=="清洗水杯" })
+            assertEquals(2,snapshot.todos.count { it.word=="洗" && it.title=="洗澡" })
         }
-        ui.onNodeWithText("以前").performClick()
-        ui.onNodeWithContentDescription("上个月").assertIsDisplayed()
-        screenshot("history")
-        ui.onNodeWithText("今天").performClick()
         ui.onNodeWithContentDescription("查找").performClick()
         ui.onNodeWithText("全部主题").assertIsDisplayed()
+        ui.onNode(hasSetTextAction()).performTextInput("第 16 次")
+        ui.onNodeWithText("今天洗了衣服，第 16 次记录").assertIsDisplayed()
+    }
+
+    @Test fun settingsScreensOpenAndClose() {
+        ui.onNodeWithContentDescription("设置").performClick()
+        ui.onNodeWithText("实时通知与提醒").performClick()
+        ui.onNodeWithText("通知栏显示今日待办").assertIsDisplayed()
+        ui.onNodeWithContentDescription("返回").performClick()
+        ui.onNodeWithText("模型服务").performClick()
+        ui.onNodeWithText("服务商").assertIsDisplayed()
+        ui.onNodeWithContentDescription("返回").performClick()
+        ui.onNodeWithText("系统日历").performClick()
+        ui.onNodeWithText("新建").performClick()
+        ui.onNodeWithText("新建日程").assertIsDisplayed()
     }
 
     @Test fun modelKeyIsProtectedAndRemovable() {
@@ -131,6 +160,14 @@ class AndroidJourneyTest {
             assertTrue(notice.actions.any { !it.remoteInputs.isNullOrEmpty() })
             notice.actions.first().actionIntent.send()
             ui.waitUntil(8_000) { snapshot.todos.any {it.id==first.id && it.done} }
+            val action=notice.actions.single { !it.remoteInputs.isNullOrEmpty() }
+            val reply="来自通知栏的模拟速记。"
+            val results=Bundle().apply { putCharSequence(action.remoteInputs!!.single().resultKey,reply) }
+            val intent=Intent()
+            android.app.RemoteInput.addResultsToIntent(action.remoteInputs,intent,results)
+            action.actionIntent.send(app,0,intent)
+            ui.waitUntil(8_000) { snapshot.entries.any { it.text==reply } }
+            runBlocking { journal.remove(snapshot.entries.single { it.text==reply }) }
         } finally {
             prefs.save(previous)
             runBlocking {

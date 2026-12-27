@@ -131,14 +131,13 @@ class Journal private constructor(private val app: Context) : SQLiteOpenHelper(a
             "word" to word,"source" to source,"due" to due,"position" to position))
     }
     private fun SQLiteDatabase.fromWord(day: LocalDate, token: String, title: String, now: Long): Long? {
-        val previous = rows("SELECT id,day,due FROM todos WHERE word=? AND done=0 AND archived=0 ORDER BY position DESC LIMIT 1",token) {
+        val previous = rows("SELECT id,day,due FROM todos WHERE word=? AND title=? AND done=0 AND archived=0 ORDER BY abs(position) DESC,id DESC LIMIT 1",token,title) {
             Triple(getLong(0),date(1),number(2))
         }.firstOrNull()
-        if (previous != null && (previous.second == day || previous.third != null)) {
+        if (previous != null && (previous.second == day || (previous.third ?: 0L)>now)) {
             execSQL("UPDATE todos SET position=? WHERE id=?", arrayOf(-now,previous.first))
             return previous.first
         }
-        if (previous != null) execSQL("UPDATE todos SET archived=1 WHERE id=?", arrayOf(previous.first))
         makeTodo(day,title,token != "洗" && token != "睡",token,position=now)
         return null
     }

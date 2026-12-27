@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -59,7 +60,7 @@ fun Today(vm: BookModel,s: Snapshot) {
         if (jump!=vm.scroll) {
             jump=vm.scroll
             withFrameNanos { }
-            if(list.layoutInfo.totalItemsCount>0) list.scrollToItem(list.layoutInfo.totalItemsCount-1)
+            if(list.layoutInfo.totalItemsCount>0) list.scrollToItem(if(vm.scrollToNote) list.layoutInfo.totalItemsCount-1 else 0)
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -74,23 +75,31 @@ fun Today(vm: BookModel,s: Snapshot) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list, contentPadding=PaddingValues(bottom=18.dp)) {
             item(key="day") {
                 val muted=MiuixTheme.colorScheme.onSurface.copy(alpha=.68f)
-                val weather=listOfNotNull(sky.morning,sky.evening).joinToString("转")
+                val weather=listOfNotNull(sky.morning,sky.evening).distinct().joinToString("转").let {if(it=="晴" || it=="阴") "${it}天" else it}
                 Column(Modifier.fillMaxWidth().padding(start=26.dp,end=24.dp,top=25.dp,bottom=16.dp)) {
-                    Text(s.today.format(DateTimeFormatter.ofPattern("M 月 d 日  EEEE",Locale.CHINA)),fontSize=15.sp,color=muted)
+                    Text(s.today.format(DateTimeFormatter.ofPattern("M月d日  EEEE",Locale.CHINA)),fontSize=14.sp,color=muted)
                     Spacer(Modifier.height(14.dp))
                     if(tasks.isNotEmpty()) DaySentence(tasks,false,{vm.execute {done(it.id,!it.done)}},{vm.go(Page.Edit(it))},
                         weather=weather,chooseWeather={showSky=true})
                     else {
-                        if(weather.isNotBlank()) Text("今天是${weather}。",Modifier.clickable{showSky=true},fontSize=29.sp,lineHeight=42.sp,fontWeight=FontWeight.Bold)
-                        val prompt=buildAnnotatedString {
-                            withStyle(SpanStyle(color=muted)){append(if(entries.isEmpty()) "今天，" else "今天，已经记下了")}
-                            append(if(entries.isEmpty()) "想记点什么？" else "${entries.size} 段日常。")
+                        if(weather.isNotBlank()) {
+                            val heading=buildAnnotatedString {
+                                withStyle(SpanStyle(color=muted)){append("今天是")}
+                                append(weather);append("。")
+                            }
+                            Text(heading,Modifier.clickable{showSky=true},fontSize=29.sp,lineHeight=42.sp,fontWeight=FontWeight.Bold)
+                        } else if(entries.isEmpty() && s.pending.isEmpty()) {
+                            val prompt=buildAnnotatedString {
+                                withStyle(SpanStyle(color=muted)){append("今天，")}
+                                append("想记点什么？")
+                            }
+                            Text(prompt,Modifier.clickable{inputFocus.requestFocus()},fontSize=29.sp,lineHeight=42.sp,fontWeight=FontWeight.Bold)
                         }
-                        Text(prompt,Modifier.clickable{inputFocus.requestFocus()},fontSize=29.sp,lineHeight=42.sp,fontWeight=FontWeight.Bold)
                     }
                     Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.padding(top=9.dp)) {
                         if(weather.isBlank()) Text("记下心情",Modifier.clickable {showSky=true}.padding(top=10.dp,bottom=10.dp,end=18.dp),fontSize=15.sp,color=muted)
-                        if(tasks.isNotEmpty()) Text("${tasks.size} 件中做完 ${tasks.count { it.done }} 件",fontSize=14.sp,color=muted)
+                        val completed=tasks.count { it.done }
+                        if(completed>0) Text("已做完 $completed 件",fontSize=14.sp,color=muted)
                     }
                 }
             }
@@ -130,14 +139,14 @@ fun DaySentence(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit, edit: (T
         if(weather.isNotBlank()) {
             append("是");pushStringAnnotation("action","weather")
             withStyle(SpanStyle(color=ink)){append(weather)}
-            pop();append("。")
+            pop();append(if(items.size>1) "。\n" else "。")
         }
         items.forEachIndexed { i,t ->
             append(when {
                 i==0 && t.must -> "别忘了"
                 i==0 -> "想"
                 items[i-1].must==t.must -> "、"
-                t.must -> "。别忘了"
+                t.must -> "，别忘了"
                 else -> "。还想"
             })
             pushStringAnnotation("action",t.id.toString())
@@ -164,7 +173,7 @@ fun DaySentence(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit, edit: (T
             CustomAccessibilityAction((if(t.done) "撤销完成" else "完成")+t.title){toggle(t);true},
             CustomAccessibilityAction("编辑"+t.title){edit(t);true}) } + if(weather.isNotBlank())listOf(CustomAccessibilityAction("更改心情"){chooseWeather();true}) else emptyList()
     }
-    Text(sentence,Modifier.fillMaxWidth().testTag("sentence").then(motion),fontSize=if(past) 23.sp else 29.sp,
+    Text(sentence,Modifier.fillMaxWidth().testTag("sentence").then(motion),style=MiuixTheme.textStyles.main.copy(lineBreak=LineBreak.Heading),fontSize=if(past) 23.sp else 29.sp,
         lineHeight=if(past) 34.sp else 42.sp,fontWeight=FontWeight.Bold,color=soft,overflow=TextOverflow.Ellipsis,
         maxLines=if(expanded) Int.MAX_VALUE else 3,onTextLayout={layout=it})
     if(layout?.hasVisualOverflow==true || expanded) TextButton(if(expanded) "收起" else "展开全部事项",{expanded=!expanded})
@@ -172,7 +181,7 @@ fun DaySentence(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit, edit: (T
 
 @Composable
 fun EntryLine(e: Entry, showDate: Boolean=false, click: ()->Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick=click).padding(horizontal=22.dp,vertical=13.dp),horizontalArrangement=Arrangement.spacedBy(13.dp)) {
+    Row(Modifier.fillMaxWidth().clickable(onClick=click).padding(horizontal=26.dp,vertical=13.dp),horizontalArrangement=Arrangement.spacedBy(13.dp)) {
         Text(e.time.whenText(if(showDate) "MM/dd" else "HH:mm"),style=MiuixTheme.textStyles.body2,color=MiuixTheme.colorScheme.onSurfaceVariantSummary,modifier=Modifier.padding(top=3.dp))
         Column(Modifier.weight(1f)) {
             if(e.hidden) Text(if(e.expires!=null) "临时私密记录" else "私密记录",color=MiuixTheme.colorScheme.onSurfaceVariantSummary)

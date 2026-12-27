@@ -12,14 +12,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.NotificationManagerCompat
+import dev.wboat.betterinputbox.notify.alertAccess
+import dev.wboat.betterinputbox.notify.alertPreferences
+import dev.wboat.betterinputbox.notify.options
 import dev.wboat.betterinputbox.ai.ModelApi
 import dev.wboat.betterinputbox.media.AttachmentList
 import kotlinx.coroutines.*
@@ -37,9 +38,10 @@ fun TaskEditor(vm: BookModel, s: Snapshot, page: Page.Edit) {
     val context=LocalContext.current
     val t=page.task
     val source=page.source ?: s.entries.find { it.id==t?.source }
-    var title by rememberSaveable { mutableStateOf(t?.title ?: source?.takeUnless {it.hidden}?.heading.orEmpty()) }
-    var must by rememberSaveable {mutableStateOf(t?.must ?: true)}
-    var due by rememberSaveable { mutableStateOf(t?.due) }
+    var title by page::title
+    var must by page::must
+    var due by page::due
+    val canRemind = remember(context,due) { context.alertAccess().let { it.enabled && !it.dueBlocked } && context.alertPreferences().options().reminders }
     var erase by remember {mutableStateOf(false)}
     var busy by remember {mutableStateOf(false)}
     val valid=title.isNotBlank() && !Rules.sensitive(title) && !busy
@@ -58,8 +60,8 @@ fun TaskEditor(vm: BookModel, s: Snapshot, page: Page.Edit) {
                     },init.hour,init.minute,true).show()
                 },init.year,init.monthValue-1,init.dayOfMonth).show()
             },endActions={if(due!=null) TextButton("清除",{due=null})})
-            if(due!=null && !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-                BasicComponent(title="通知尚未开启",summary="开启后才能收到到时提醒",onClick={vm.go(Page.Alerts)})
+            if(due!=null && !canRemind) {
+                BasicComponent(title="开启到时提醒",summary="当前设置无法送达这条提醒",onClick={vm.go(Page.Alerts)})
             }
             if(source!=null) BasicComponent(title="查看来源",summary=if(source.hidden) "私密记录" else source.heading,onClick={vm.go(Page.Detail(source.id))})
             if(t?.word!=null) Text("来自简写「${t.word}」",color=MiuixTheme.colorScheme.onSurfaceVariantSummary)
@@ -75,7 +77,11 @@ fun TaskEditor(vm: BookModel, s: Snapshot, page: Page.Edit) {
         TextButton("保存事项",{
             busy=true
             vm.execute {
-                try { saveTodo(t?.id,title,must,due,source?.id,t?.word);vm.back() } finally {busy=false}
+                try {
+                    saveTodo(t?.id,title,must,due,source?.id,t?.word)
+                    if(vm.pages.last()===page) vm.back()
+                    if(due!=null && !canRemind) vm.info("事项已保存，提醒尚未开启","去设置"){vm.go(Page.Alerts)}
+                } finally {busy=false}
             }
         },Modifier.fillMaxWidth().padding(20.dp),enabled=valid,colors=ButtonDefaults.textButtonColorsPrimary())
     }
