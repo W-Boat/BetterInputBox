@@ -89,7 +89,7 @@ fun Today(vm: BookModel,s: Snapshot) {
                         Text(prompt,Modifier.clickable{inputFocus.requestFocus()},fontSize=29.sp,lineHeight=42.sp,fontWeight=FontWeight.Bold)
                     }
                     Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.padding(top=9.dp)) {
-                        if(weather.isBlank()) Text("记下心情",Modifier.clickable {showSky=true}.padding(vertical=10.dp,end=18.dp),fontSize=15.sp,color=muted)
+                        if(weather.isBlank()) Text("记下心情",Modifier.clickable {showSky=true}.padding(top=10.dp,bottom=10.dp,end=18.dp),fontSize=15.sp,color=muted)
                         if(tasks.isNotEmpty()) Text("${tasks.size} 件中做完 ${tasks.count { it.done }} 件",fontSize=14.sp,color=muted)
                     }
                 }
@@ -142,7 +142,7 @@ fun DaySentence(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit, edit: (T
             })
             pushStringAnnotation("action",t.id.toString())
             withStyle(SpanStyle(color=if(t.done) soft else ink,textDecoration=if(t.done)TextDecoration.LineThrough else TextDecoration.None)) {
-                append(t.title);t.due?.let {append(" "+it.whenText())}
+                append(t.title + (t.due?.let { " " + it.whenText() } ?: ""))
             }
             pop()
         }
@@ -150,8 +150,8 @@ fun DaySentence(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit, edit: (T
     }
     fun hit(pos: androidx.compose.ui.geometry.Offset, long: Boolean) {
         val result=layout ?: return
-        val index=result.getOffsetForPosition(pos).coerceIn(0,sentence.lastIndex)
-        if (!result.getBoundingBox(index).inflate(6f).contains(pos)) return
+        val nearest=result.getOffsetForPosition(pos).coerceIn(0,sentence.lastIndex)
+        val index=listOf(nearest,nearest-1,nearest+1).firstOrNull { it in sentence.indices && result.getBoundingBox(it).contains(pos) } ?: return
         val id=sentence.getStringAnnotations("action",index,index+1).firstOrNull()?.item ?: return
         if(id=="weather") {chooseWeather();return}
         val t=items.find{it.id.toString()==id} ?: return

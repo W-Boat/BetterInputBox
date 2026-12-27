@@ -172,9 +172,9 @@ class Journal private constructor(private val app: Context) : SQLiteOpenHelper(a
                 saved == null -> {
                     val id = insertWithOnConflict("pending",null,contentValuesOf("token" to word,"amount" to 0,"draft" to (Rules.hints[word] ?: "")),SQLiteDatabase.CONFLICT_IGNORE)
                     if (id != -1L) ask.add(word)
-                    execSQL("UPDATE pending SET amount=amount+? WHERE token=?",arrayOf(n,word))
+                    execSQL("UPDATE pending SET amount=amount+? WHERE token=?",arrayOf<Any>(n,word))
                 }
-                saved.title == null -> { execSQL("UPDATE words SET hits=hits+? WHERE token=?",arrayOf(n,word)); count += n }
+                saved.title == null -> { execSQL("UPDATE words SET hits=hits+? WHERE token=?",arrayOf<Any>(n,word)); count += n }
                 else -> reused = fromWord(day,word,saved.title,now) ?: reused
             }
         }
@@ -182,14 +182,14 @@ class Journal private constructor(private val app: Context) : SQLiteOpenHelper(a
     }
 
     suspend fun draft(word: String, value: Meaning) = edit(false) { _,_ ->
-        if (!Rules.sensitive(value.title)) execSQL("UPDATE pending SET draft=?, countOnly=? WHERE token=?",arrayOf(value.title,if (value.onlyCount) 1 else 0,word))
+        if (!Rules.sensitive(value.title)) execSQL("UPDATE pending SET draft=?, countOnly=? WHERE token=?",arrayOf<Any>(value.title,if (value.onlyCount) 1 else 0,word))
     }
     suspend fun resolve(values: Map<String,Meaning>) = edit { day,now ->
         for ((key,v) in values) {
             val amount = rows("SELECT amount FROM pending WHERE token=?",key){ getInt(0) }.singleOrNull() ?: continue
             if (!v.onlyCount && v.title.isBlank()) continue
             val title = if (v.onlyCount) null else v.title.trim()
-            execSQL("INSERT OR REPLACE INTO words(token,title,hits) VALUES(?,?,?)",arrayOf(key,title,if (title == null) amount else 0))
+            execSQL("INSERT OR REPLACE INTO words(token,title,hits) VALUES(?,?,?)",arrayOf<Any?>(key,title,if (title == null) amount else 0))
             if (title != null) fromWord(day,key,title,now)
             execSQL("DELETE FROM pending WHERE token=?",arrayOf(key))
         }
@@ -216,7 +216,7 @@ class Journal private constructor(private val app: Context) : SQLiteOpenHelper(a
         val date = if (due == null) today else diaryDate(due,hour())
         if (id == null) makeTodo(date,title,must,word,source,due,now)
         else execSQL("UPDATE todos SET title=?, must=?, due=?, day=CASE WHEN due IS ? THEN day ELSE ? END WHERE id=?",
-            arrayOf(title.trim(),if (must) 1 else 0,due,due,date.toString(),id))
+            arrayOf<Any?>(title.trim(),if (must) 1 else 0,due,due,date.toString(),id))
         Unit
     }
     suspend fun carry(t: Todo, forward: Boolean) = edit { today,now ->
@@ -234,7 +234,7 @@ class Journal private constructor(private val app: Context) : SQLiteOpenHelper(a
     suspend fun updateEntry(e: Entry) = edit(false) { _,_ ->
         require(e.text.length <= 300_000 && (e.text.isNotBlank() || e.files.isNotEmpty())) { "请检查记录长度" }
         require(e.hidden || (!Rules.sensitive(e.text) && !Rules.sensitive(e.tag) && e.files.none { Rules.sensitive(it.name) } && e.topic != Topic.PRIVATE)) { "疑似敏感记录只能私密保存" }
-        execSQL("UPDATE entries SET body=?,topic=?,hidden=?,tag=? WHERE id=?",arrayOf(e.text,e.topic.name,if (e.hidden) 1 else 0,e.tag,e.id))
+        execSQL("UPDATE entries SET body=?,topic=?,hidden=?,tag=? WHERE id=?",arrayOf<Any>(e.text,e.topic.name,if (e.hidden) 1 else 0,e.tag,e.id))
     }
     suspend fun remove(e: Entry) {
         edit(false) { _,_ ->
