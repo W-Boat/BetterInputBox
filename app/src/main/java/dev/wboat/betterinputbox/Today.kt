@@ -4,7 +4,7 @@ package dev.wboat.betterinputbox
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -16,11 +16,17 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 import top.yukonga.miuix.kmp.window.WindowBottomSheet
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.state.ToggleableState
@@ -46,6 +52,7 @@ fun Today(vm: BookModel,s: Snapshot) {
     var showPrevious by remember { mutableStateOf(false) }
     var showSky by remember { mutableStateOf(false) }
     val sky=s.skies[s.today] ?: Weather(null,null,"")
+    val inputFocus=remember {FocusRequester()}
     val focus=LocalFocusManager.current
     var jump by remember { mutableIntStateOf(vm.scroll) }
     LaunchedEffect(vm.scroll) {
@@ -56,24 +63,35 @@ fun Today(vm: BookModel,s: Snapshot) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
-            TextButton("以前",{vm.selected=null;vm.go(Page.History)},colors=ButtonDefaults.textButtonColors(color=Color.Transparent,textColor=MiuixTheme.colorScheme.primary))
+        val toolbar=ButtonDefaults.textButtonColors(color=Color.Transparent,textColor=MiuixTheme.colorScheme.onSurface)
+        Row(Modifier.fillMaxWidth().padding(start=10.dp,end=12.dp,top=6.dp),verticalAlignment=Alignment.CenterVertically) {
+            TextButton("以前",{vm.selected=null;vm.go(Page.History)},colors=toolbar)
             Spacer(Modifier.weight(1f))
-            TextButton("日历",{vm.go(Page.Calendar())},colors=ButtonDefaults.textButtonColors(color=Color.Transparent,textColor=MiuixTheme.colorScheme.onSurface))
+            TextButton("日历",{vm.go(Page.Calendar())},colors=toolbar)
             IconButton(onClick={vm.go(Page.Search)},modifier=Modifier.size(48.dp)) { Icon(MiuixIcons.Regular.Search,"查找",Modifier.size(25.dp)) }
             IconButton(onClick={vm.go(Page.Settings)},modifier=Modifier.size(48.dp)) { Icon(MiuixIcons.Regular.Settings,"设置",Modifier.size(25.dp)) }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list, contentPadding=PaddingValues(bottom=18.dp)) {
             item(key="day") {
-                val ink=weatherColors[sky.evening ?: sky.morning] ?: MiuixTheme.colorScheme.surface
-                val shade by animateColorAsState(lerp(MiuixTheme.colorScheme.surface,ink,.28f),label="心情")
-                Column(Modifier.fillMaxWidth().background(shade).padding(start=22.dp,end=18.dp,top=16.dp,bottom=18.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text(s.today.format(DateTimeFormatter.ofPattern("M 月 d 日",Locale.CHINA)),Modifier.weight(1f),fontSize=32.sp,fontWeight=FontWeight.Medium,fontFamily=FontFamily.Serif)
-                        TextButton(listOfNotNull(sky.morning,sky.evening).joinToString("转").ifBlank {"心情天气"},{showSky=true},colors=ButtonDefaults.textButtonColors(color=Color.Transparent,textColor=MiuixTheme.colorScheme.primary))
+                val muted=MiuixTheme.colorScheme.onSurface.copy(alpha=.68f)
+                val weather=listOfNotNull(sky.morning,sky.evening).joinToString("转")
+                Column(Modifier.fillMaxWidth().padding(start=26.dp,end=24.dp,top=25.dp,bottom=16.dp)) {
+                    Text(s.today.format(DateTimeFormatter.ofPattern("M 月 d 日  EEEE",Locale.CHINA)),fontSize=15.sp,color=muted)
+                    Spacer(Modifier.height(14.dp))
+                    if(tasks.isNotEmpty()) DaySentence(tasks,false,{vm.execute {done(it.id,!it.done)}},{vm.go(Page.Edit(it))},
+                        weather=weather,chooseWeather={showSky=true})
+                    else {
+                        if(weather.isNotBlank()) Text("今天是${weather}。",Modifier.clickable{showSky=true},fontSize=29.sp,lineHeight=42.sp,fontWeight=FontWeight.Bold)
+                        val prompt=buildAnnotatedString {
+                            withStyle(SpanStyle(color=muted)){append(if(entries.isEmpty()) "今天，" else "今天，已经记下了")}
+                            append(if(entries.isEmpty()) "想记点什么？" else "${entries.size} 段日常。")
+                        }
+                        Text(prompt,Modifier.clickable{inputFocus.requestFocus()},fontSize=29.sp,lineHeight=42.sp,fontWeight=FontWeight.Bold)
                     }
-                    if(tasks.isNotEmpty()) DaySentence(tasks,false,{vm.execute {done(it.id,!it.done)}},{vm.go(Page.Edit(it))})
-                    else Text(s.today.format(DateTimeFormatter.ofPattern("EEEE",Locale.CHINA)),color=MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.padding(top=9.dp)) {
+                        if(weather.isBlank()) Text("记下心情",Modifier.clickable {showSky=true}.padding(vertical=10.dp,end=18.dp),fontSize=15.sp,color=muted)
+                        if(tasks.isNotEmpty()) Text("${tasks.size} 件中做完 ${tasks.count { it.done }} 件",fontSize=14.sp,color=muted)
+                    }
                 }
             }
             if (previous.isNotEmpty()) item(key="yesterday") {
@@ -86,9 +104,6 @@ fun Today(vm: BookModel,s: Snapshot) {
             }
             items(entries,key={"entry${it.id}"}) { EntryLine(it) { vm.go(Page.Detail(it.id)) } }
             if(sky.last.isNotBlank()) item { Text(sky.last,Modifier.padding(24.dp),fontSize=19.sp,lineHeight=30.sp,fontFamily=FontFamily.Serif) }
-            if(entries.isEmpty() && tasks.isEmpty() && s.entries.isEmpty() && s.words.isEmpty() && s.pending.isEmpty()) item {
-                Text("可以先写「快递 电话 洗」。\n想记一段话，直接写下来就好。",Modifier.padding(start=24.dp,top=26.dp),style=MiuixTheme.textStyles.body1,lineHeight=28.sp,color=MiuixTheme.colorScheme.onSurfaceVariantSummary)
-            }
         }
         if(s.pending.isNotEmpty()) {
             if(vm.asking) {
@@ -96,45 +111,64 @@ fun Today(vm: BookModel,s: Snapshot) {
                 WordQuestions(vm,s.pending)
             } else TextButton("接着确认 ${s.pending.size} 个词",{vm.asking=true},modifier=Modifier.padding(horizontal=12.dp))
         }
-        Composer(vm)
+        Composer(vm,inputFocus)
     }
     if (showSky) WeatherDialog(sky,{showSky=false}) { result -> vm.execute {this.sky(s.today,result); showSky=false} }
 }
 
 @Composable
-fun DaySentence(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit, edit: (Todo)->Unit, enabled: Boolean=true) {
+fun DaySentence(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit, edit: (Todo)->Unit, enabled: Boolean=true,
+    weather: String="",chooseWeather: ()->Unit={}) {
     if(input.isEmpty()) return
     var expanded by remember {mutableStateOf(false)}
-    val items=if(expanded) input.sortedBy {it.must} else input.sortedWith(compareBy<Todo>{it.done}.thenBy{it.must})
-    val font = MiuixTheme.textStyles.title2.copy(fontFamily=FontFamily.Serif,fontSize=23.sp,lineHeight=37.sp)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=6.dp)) {
-        val limit=if(expanded) Dp.Infinity else with(androidx.compose.ui.platform.LocalDensity.current){ 111.sp.toDp() }
-        Column {
-            FlowRow(Modifier.fillMaxWidth().heightIn(max=limit).clipToBoundsCompat(),maxLines=if(expanded) Int.MAX_VALUE else 3) {
-                items.forEachIndexed { i,t ->
-                    val prefix=when {
-                        i==0 && t.must -> if(past) "那天别忘了" else "今天别忘了"
-                        i==0 -> if(past) "那天想" else "今天想"
-                        items[i-1].must==t.must -> "、"
-                        t.must -> "，别忘了"
-                        else -> "，还想"
-                    }
-                    Text(prefix,style=font)
-                    Text((t.due?.whenText()?.plus(" ") ?: "")+t.title,
-                        Modifier.combinedClickable(enabled=enabled,onClickLabel=if(t.done) "撤销完成" else "标为完成",onLongClickLabel="编辑事项",onLongClick={edit(t)},onClick={toggle(t)}),
-                        style=font,fontWeight=FontWeight.SemiBold,textDecoration=if(t.done) TextDecoration.LineThrough else TextDecoration.None,
-                        color=if (t.done) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.primary)
-                }
-                Text("。",style=font)
-            }
-            val length = items.sumOf { it.title.length + if(it.due!=null) 5 else 1 } + 6
-            val clipped = length*23f*androidx.compose.ui.platform.LocalDensity.current.fontScale > maxWidth.value*1.6f || items.size>3
-            if (clipped || expanded) TextButton(if(expanded) "收起" else "展开全部事项",{expanded=!expanded})
+    var layout by remember {mutableStateOf<TextLayoutResult?>(null)}
+    val items=if(expanded || input.size<=3) input.sortedBy {it.must} else input.sortedWith(compareBy<Todo>{it.done}.thenBy{it.must})
+    val ink=MiuixTheme.colorScheme.onSurface
+    val soft=ink.copy(alpha=.56f)
+    val sentence=buildAnnotatedString {
+        append(if(past) "那天" else "今天")
+        if(weather.isNotBlank()) {
+            append("是");pushStringAnnotation("action","weather")
+            withStyle(SpanStyle(color=ink)){append(weather)}
+            pop();append("。")
         }
+        items.forEachIndexed { i,t ->
+            append(when {
+                i==0 && t.must -> "别忘了"
+                i==0 -> "想"
+                items[i-1].must==t.must -> "、"
+                t.must -> "。别忘了"
+                else -> "。还想"
+            })
+            pushStringAnnotation("action",t.id.toString())
+            withStyle(SpanStyle(color=if(t.done) soft else ink,textDecoration=if(t.done)TextDecoration.LineThrough else TextDecoration.None)) {
+                append(t.title);t.due?.let {append(" "+it.whenText())}
+            }
+            pop()
+        }
+        append("。")
     }
+    fun hit(pos: androidx.compose.ui.geometry.Offset, long: Boolean) {
+        val result=layout ?: return
+        val index=result.getOffsetForPosition(pos).coerceIn(0,sentence.lastIndex)
+        if (!result.getBoundingBox(index).inflate(6f).contains(pos)) return
+        val id=sentence.getStringAnnotations("action",index,index+1).firstOrNull()?.item ?: return
+        if(id=="weather") {chooseWeather();return}
+        val t=items.find{it.id.toString()==id} ?: return
+        if(long) edit(t) else toggle(t)
+    }
+    val motion=if(!enabled) Modifier else Modifier.pointerInput(sentence,input) {
+        detectTapGestures(onLongPress={hit(it,true)},onTap={hit(it,false)})
+    }.semantics {
+        customActions=items.flatMap { t->listOf(
+            CustomAccessibilityAction((if(t.done) "撤销完成" else "完成")+t.title){toggle(t);true},
+            CustomAccessibilityAction("编辑"+t.title){edit(t);true}) } + if(weather.isNotBlank())listOf(CustomAccessibilityAction("更改心情"){chooseWeather();true}) else emptyList()
+    }
+    Text(sentence,Modifier.fillMaxWidth().testTag("sentence").then(motion),fontSize=if(past) 23.sp else 29.sp,
+        lineHeight=if(past) 34.sp else 42.sp,fontWeight=FontWeight.Bold,color=soft,overflow=TextOverflow.Ellipsis,
+        maxLines=if(expanded) Int.MAX_VALUE else 3,onTextLayout={layout=it})
+    if(layout?.hasVisualOverflow==true || expanded) TextButton(if(expanded) "收起" else "展开全部事项",{expanded=!expanded})
 }
-
-private fun Modifier.clipToBoundsCompat() = clip(androidx.compose.ui.graphics.RectangleShape)
 
 @Composable
 fun EntryLine(e: Entry, showDate: Boolean=false, click: ()->Unit) {
@@ -152,11 +186,11 @@ fun EntryLine(e: Entry, showDate: Boolean=false, click: ()->Unit) {
 }
 
 @Composable
-private fun Composer(vm:BookModel) {
+private fun Composer(vm:BookModel,requester:FocusRequester) {
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { result -> vm.attachments=(vm.attachments+result).distinct() }
     var menu by remember {mutableStateOf(false)}
-    val requester=remember {FocusRequester()}
-    Column(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=8.dp)) {
+    val panel=if(isSystemInDarkTheme()) Color(0xFF233431) else Color.White.copy(alpha=.86f)
+    Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=14.dp)) {
         if(vm.asNote || vm.attachments.isNotEmpty() || vm.parent!=null) Row(verticalAlignment=Alignment.CenterVertically) {
             val label=when {
                 vm.parent!=null -> "关联原文"
@@ -166,9 +200,9 @@ private fun Composer(vm:BookModel) {
             Text(label,Modifier.weight(1f).padding(start=12.dp),color=MiuixTheme.colorScheme.primary)
             TextButton("取消",enabled=!vm.sending,onClick={vm.attachments=emptyList();vm.asNote=false;vm.parent=null})
         }
-        Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Box {
-                IconButton(enabled=!vm.sending,onClick={menu=true},modifier=Modifier.size(46.dp)) {Icon(MiuixIcons.Regular.Add,"更多输入方式",Modifier.size(28.dp))}
+                IconButton(enabled=!vm.sending,onClick={menu=true},modifier=Modifier.size(48.dp),backgroundColor=panel,cornerRadius=24.dp) {Icon(MiuixIcons.Regular.Add,"更多输入方式",Modifier.size(27.dp))}
                 WindowBottomSheet(show=menu,onDismissRequest={menu=false}) {
                     Column {
                         BasicComponent(title="图片或文件",onClick={ menu=false;launcher.launch(arrayOf("*/*")) })
@@ -179,10 +213,11 @@ private fun Composer(vm:BookModel) {
                 }
             }
             TextField(value=vm.input,onValueChange={vm.input=it},modifier=Modifier.weight(1f).focusRequester(requester).testTag("composer"),
-                label=if(vm.asNote) "写下原文" else "写点什么…",useLabelAsPlaceholder=true,cornerRadius=22.dp,maxLines=4,readOnly=vm.sending)
+                label=if(vm.asNote) "写下原文" else "写点什么…",useLabelAsPlaceholder=true,backgroundColor=panel,
+                insideMargin=DpSize(17.dp,14.dp),cornerRadius=24.dp,maxLines=4,readOnly=vm.sending)
             val active=!vm.sending && (vm.input.isNotBlank() || vm.attachments.isNotEmpty())
-            IconButton(onClick={vm.send()},enabled=active,modifier=Modifier.size(48.dp),cornerRadius=23.dp,
-                backgroundColor=if(active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer) {
+            if(active || vm.sending) IconButton(onClick={vm.send()},enabled=active,modifier=Modifier.size(48.dp),cornerRadius=23.dp,
+                backgroundColor=if(active) MiuixTheme.colorScheme.primary else panel) {
                 if(vm.sending) CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp) else Icon(MiuixIcons.Regular.Send,"发送",Modifier.size(24.dp),tint=if (active) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.disabledOnSurface)
             }
         }

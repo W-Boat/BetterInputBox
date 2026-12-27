@@ -180,7 +180,7 @@ class BookModel(app: Application) : AndroidViewModel(app) {
 }
 
 private val Light = lightColorScheme(primary=Color(0xFF14695F), onPrimary=Color.White,
-    surface=Color(0xFFFBFAF6), background=Color(0xFFFBFAF6), onSurface=Color(0xFF192E2B), onBackground=Color(0xFF192E2B),
+    surface=Color(0xFFFBF8F1), background=Color(0xFFFBF8F1), onSurface=Color(0xFF251F19), onBackground=Color(0xFF251F19),
     secondaryContainer=Color(0xFFEBEEE8),onSecondaryContainer=Color(0xFF4E645E))
 private val Dark = darkColorScheme(primary=Color(0xFF86D5C6),onPrimary=Color(0xFF093E37),
     surface=Color(0xFF121D1B),background=Color(0xFF121D1B),onSurface=Color(0xFFE4EFE9),onBackground=Color(0xFFE4EFE9))
@@ -210,6 +210,10 @@ private fun BookApp(vm: BookModel) {
     }
     MiuixTheme(colors=if(isSystemInDarkTheme()) Dark else Light) {
         Surface(Modifier.fillMaxSize()) {
+            if(page==Page.Home) snap?.let { data ->
+                val today=data.todos.filter{it.day==data.today && !it.archived}
+                DaySky(data.skies[data.today],today.count {it.done}.toFloat()/today.size.coerceAtLeast(1),vm.asking && data.pending.isNotEmpty())
+            }
             Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter) {
                 val data = snap
                 Box(Modifier.widthIn(max=720.dp).fillMaxSize()) {
