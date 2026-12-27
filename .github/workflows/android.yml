@@ -1,0 +1,67 @@
+name: Android
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests and debug APK
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+      - name: Verify APK signature and package ID
+        run: |
+          set -euo pipefail
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          cp app/build/outputs/apk/debug/app-debug.apk BetterInputBox.apk
+          "$tools/apksigner" verify --print-certs BetterInputBox.apk
+          "$tools/aapt" dump badging BetterInputBox.apk > /tmp/package.txt
+          grep "^package: name='dev.wboat.betterinputbox'" /tmp/package.txt
+          sha256sum BetterInputBox.apk > BetterInputBox.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterInputBox
+          path: |
+            BetterInputBox.apk
+            BetterInputBox.apk.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-reports
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+      - name: Enable emulator acceleration
+        if: hashFiles('app/src/androidTest/**/*.kt') != ''
+        run: sudo chmod 666 /dev/kvm
+      - name: Device tests
+        if: hashFiles('app/src/androidTest/**/*.kt') != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: ./gradlew :app:connectedDebugAndroidTest --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-test-reports
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/connected_android_test_additional_output/
+          if-no-files-found: ignore
