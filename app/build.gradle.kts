@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "dev.wboat.betterinputbox"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "dev.wboat.betterinputbox"
         minSdk = 26
