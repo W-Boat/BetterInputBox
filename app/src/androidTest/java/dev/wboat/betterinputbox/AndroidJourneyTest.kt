@@ -90,6 +90,12 @@ class AndroidJourneyTest {
         ui.onNodeWithContentDescription("返回").performClick()
         ui.onNodeWithText("以前").performClick()
         ui.onNodeWithContentDescription("上个月").assertIsDisplayed()
+        val history = mutableListOf<TextLayoutResult>()
+        ui.onNodeWithTag("sentence").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(history) }
+        val past = history.single()
+        val previousOffset = past.layoutInput.text.text.indexOf("取快递")
+        assertTrue(previousOffset>=0)
+        assertEquals(past.getLineForOffset(previousOffset),past.getLineForOffset(previousOffset+2))
         screenshot("history")
         ui.onNodeWithText("今天").performClick()
         runBlocking {

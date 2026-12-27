@@ -149,13 +149,15 @@ private fun SentenceText(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit,
     val sentence=remember(items,past,weather,style,ink,measurer,width) { buildAnnotatedString {
         // Wrap at a natural pause before splitting a short title or its strike-through.
         fun fits(text: String)=measurer.measure(text,style,softWrap=false).size.width<=width
-        append(if(past) "那天" else "今天")
+        var line=if(past) "那天" else "今天"
+        append(line)
         if(weather.isNotBlank()) {
             append("是");pushStringAnnotation("action","weather")
             withStyle(SpanStyle(color=ink)){append(weather)}
-            pop();append(if(items.size>1) "。\n" else "。")
+            pop();append("。")
+            line+="是${weather}。"
+            if(items.size>1) {append("\n");line=""}
         }
-        var line=toString().substringAfterLast('\n')
         items.forEachIndexed { i,t ->
             val start=when {
                 i==0 && t.must -> "别忘了"
@@ -172,7 +174,7 @@ private fun SentenceText(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit,
                 else -> "。"
             }
             val segment=start+title+end
-            if(i>0 && !fits(line+segment) && fits(segment)) {
+            if(line.isNotEmpty() && !fits(line+segment) && fits(segment)) {
                 append("\n")
                 line=""
             }
