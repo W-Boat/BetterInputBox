@@ -72,7 +72,9 @@ class AndroidJourneyTest {
         val results = mutableListOf<TextLayoutResult>()
         line.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
         val layout = results.single()
-        val point = layout.getBoundingBox(layout.layoutInput.text.text.indexOf("取快递")).center
+        val offset = layout.layoutInput.text.text.indexOf("取快递")
+        assertEquals(layout.getLineForOffset(offset),layout.getLineForOffset(offset+2))
+        val point = layout.getBoundingBox(offset).center
         line.performTouchInput { click(point) }
         ui.waitUntil(5_000) { snapshot.todos.any { it.word=="快递" && it.done } }
         val note="河边的风很舒服，想在这里再走一会儿。"

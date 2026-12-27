@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -32,7 +33,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -129,34 +129,62 @@ fun Today(vm: BookModel,s: Snapshot) {
 fun DaySentence(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit, edit: (Todo)->Unit, enabled: Boolean=true,
     weather: String="",chooseWeather: ()->Unit={}) {
     if(input.isEmpty()) return
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width=constraints.maxWidth
+        Column { SentenceText(input,past,toggle,edit,enabled,weather,chooseWeather,width) }
+    }
+}
+
+@Composable
+private fun SentenceText(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit, edit: (Todo)->Unit, enabled: Boolean,
+    weather: String,chooseWeather: ()->Unit,width: Int) {
     var expanded by remember {mutableStateOf(false)}
     var layout by remember {mutableStateOf<TextLayoutResult?>(null)}
     val items=if(expanded || input.size<=3) input.sortedBy {it.must} else input.sortedWith(compareBy<Todo>{it.done}.thenBy{it.must})
     val ink=MiuixTheme.colorScheme.onSurface
     val soft=ink.copy(alpha=.56f)
-    val sentence=buildAnnotatedString {
+    val style=MiuixTheme.textStyles.main.copy(fontSize=if(past) 23.sp else 29.sp,
+        lineHeight=if(past) 34.sp else 42.sp,fontWeight=FontWeight.Bold)
+    val measurer=rememberTextMeasurer()
+    val sentence=remember(items,past,weather,style,ink,measurer,width) { buildAnnotatedString {
+        // Wrap at a natural pause before splitting a short title or its strike-through.
+        fun fits(text: String)=measurer.measure(text,style,softWrap=false).size.width<=width
         append(if(past) "那天" else "今天")
         if(weather.isNotBlank()) {
             append("是");pushStringAnnotation("action","weather")
             withStyle(SpanStyle(color=ink)){append(weather)}
             pop();append(if(items.size>1) "。\n" else "。")
         }
+        var line=toString().substringAfterLast('\n')
         items.forEachIndexed { i,t ->
-            append(when {
+            val start=when {
                 i==0 && t.must -> "别忘了"
                 i==0 -> "想"
-                items[i-1].must==t.must -> "、"
-                t.must -> "，别忘了"
-                else -> "。还想"
-            })
+                items[i-1].must==t.must -> ""
+                t.must -> "别忘了"
+                else -> "还想"
+            }
+            val title=t.title + (t.due?.let { " " + it.whenText() } ?: "")
+            val end=when {
+                i==items.lastIndex -> "。"
+                items[i+1].must==t.must -> "、"
+                items[i+1].must -> "，"
+                else -> "。"
+            }
+            val segment=start+title+end
+            if(i>0 && !fits(line+segment) && fits(segment)) {
+                append("\n")
+                line=""
+            }
+            append(start)
             pushStringAnnotation("action",t.id.toString())
             withStyle(SpanStyle(color=if(t.done) soft else ink,textDecoration=if(t.done)TextDecoration.LineThrough else TextDecoration.None)) {
-                append(t.title + (t.due?.let { " " + it.whenText() } ?: ""))
+                append(title)
             }
-            pop()
+            pop();append(end)
+            line=if(fits(line+segment)) line+segment else ""
         }
-        append("。")
-    }
+    } }
     fun hit(pos: androidx.compose.ui.geometry.Offset, long: Boolean) {
         val result=layout ?: return
         val nearest=result.getOffsetForPosition(pos).coerceIn(0,sentence.lastIndex)
@@ -173,8 +201,7 @@ fun DaySentence(input: List<Todo>, past: Boolean, toggle: (Todo)->Unit, edit: (T
             CustomAccessibilityAction((if(t.done) "撤销完成" else "完成")+t.title){toggle(t);true},
             CustomAccessibilityAction("编辑"+t.title){edit(t);true}) } + if(weather.isNotBlank())listOf(CustomAccessibilityAction("更改心情"){chooseWeather();true}) else emptyList()
     }
-    Text(sentence,Modifier.fillMaxWidth().testTag("sentence").then(motion),style=MiuixTheme.textStyles.main.copy(lineBreak=LineBreak.Heading),fontSize=if(past) 23.sp else 29.sp,
-        lineHeight=if(past) 34.sp else 42.sp,fontWeight=FontWeight.Bold,color=soft,overflow=TextOverflow.Ellipsis,
+    Text(sentence,Modifier.fillMaxWidth().testTag("sentence").then(motion),style=style,color=soft,overflow=TextOverflow.Ellipsis,
         maxLines=if(expanded) Int.MAX_VALUE else 3,onTextLayout={layout=it})
     if(layout?.hasVisualOverflow==true || expanded) TextButton(if(expanded) "收起" else "展开全部事项",{expanded=!expanded})
 }

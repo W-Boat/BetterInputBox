@@ -26,6 +26,15 @@ jobs:
         run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-37.0'"
       - name: Unit tests and debug APK
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+      - name: Check Miuix runtime dependencies
+        run: |
+          set -euo pipefail
+          ./gradlew -q :app:dependencies --configuration debugRuntimeClasspath > /tmp/runtime.txt
+          grep -m1 'top.yukonga.miuix.kmp:miuix-ui' /tmp/runtime.txt
+          if grep -E '(androidx|org.jetbrains)\.compose\.material3:' /tmp/runtime.txt; then
+            echo 'Unexpected Material 3 dependency'
+            exit 1
+          fi
       - name: Verify APK signature and package ID
         run: |
           set -euo pipefail

@@ -32,7 +32,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.0")
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.0") {
+        // Miuix 0.9.0 publishes an unused runtime dependency on the M3 window-size helper.
+        exclude(group = "org.jetbrains.compose.material3", module = "material3-window-size-class")
+        exclude(group = "androidx.compose.material3", module = "material3-window-size-class")
+    }
     implementation("top.yukonga.miuix.kmp:miuix-icons:0.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
