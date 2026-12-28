@@ -216,12 +216,21 @@ class WebJourneyTest : DeviceTest() {
     private fun type(selector: String, text: String) {
         tap(selector)
         expect("document.activeElement === q(${quote(selector)})")
+        // Wait for the actual IME rather than racing its show request with blur().
+        await("software keyboard to open") {
+            windowMatches { it.web.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true }
+        }
+        SystemClock.sleep(350)
         js("""(() => {
             const field = document.activeElement;
             field.value = ${quote(text)};
             field.dispatchEvent(new Event('input', {bubbles: true}));
         })()""")
         hideKeyboard()
+        SystemClock.sleep(450)
+        await("layout restored after typing") {
+            windowMatches { it.hasWindowFocus() && it.web.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == false }
+        }
         expect("q(${quote(selector)})?.value === ${quote(text)}")
     }
 

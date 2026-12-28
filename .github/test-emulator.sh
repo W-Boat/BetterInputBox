@@ -11,7 +11,9 @@ case "$(adb shell getprop ro.hardware | tr -d '\r')" in
   ranchu|goldfish) ;;
   *) echo 'A disposable Android emulator is required.' >&2; exit 1 ;;
 esac
-adb shell input keyevent KEYCODE_WAKEUP
+# A boot-complete broadcast can precede the launcher's first frame by several seconds.
+# Do not inject key events into the not-yet-focused launcher during first boot.
+timeout 40s adb shell am wait-for-broadcast-idle >/dev/null || true
 adb shell wm dismiss-keyguard
 adb shell settings put system screen_off_timeout 1800000
 adb shell settings put global stay_on_while_plugged_in 7
@@ -32,6 +34,13 @@ timeout 35s adb shell am wait-for-broadcast-idle >/dev/null || true
 adb shell wm dismiss-keyguard
 adb shell pm grant "$package" android.permission.READ_CALENDAR
 adb shell pm grant "$package" android.permission.WRITE_CALENDAR
+sleep 8
+adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > "$results/startup-focus.txt" || true
+if grep -Fq 'Application Not Responding: com.android.launcher3}' "$results/startup-focus.txt"; then
+  echo 'Restarting the unresponsive AOSP launcher before instrumentation.'
+  adb shell am force-stop com.android.launcher3
+  sleep 4
+fi
 adb logcat -b main -b system -b crash -b events -c
 adb logcat -b crash -b system -b main -v threadtime Journey:I AndroidRuntime:E ActivityManager:E DEBUG:E Watchdog:E '*:S' > "$results/live.txt" &
 monitor=$!
