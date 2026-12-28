@@ -61,6 +61,7 @@ internal object ModelStore {
     fun enable(context: Context, address: String, enteredKey: String, model: String) {
         val id = modelId(model)
         val service = resolve(context, address, enteredKey)
+        requireNoCredential(id, service.key)
         val encrypted = try {
             val secret = keyStore().getKey(ALIAS, null) as? SecretKey ?: newKey()
             val cipher = Cipher.getInstance(TRANSFORMATION)

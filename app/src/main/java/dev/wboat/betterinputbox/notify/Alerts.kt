@@ -117,7 +117,13 @@ object Alerts {
         val now = System.currentTimeMillis()
         val handled = prefs.getStringSet(HANDLED, emptySet()).orEmpty()
         val displayed = prefs.getStringSet(DISPLAYED, emptySet()).orEmpty()
-        val active = displayed.isNotEmpty() && manager.activeNotifications.any { it.id == DUE_ID }
+        val active = reminders && displayed.isNotEmpty() && try {
+            manager.activeNotifications.any { it.id == DUE_ID }
+        } catch (_: RuntimeException) {
+            // Reading the app's own active list is optional. Never let a vendor service error
+            // prevent the next alarm being registered or re-post a dismissed notification.
+            false
+        }
         val plan = planReminders(
             items, now, reminders, handled, if (active) displayed else emptySet(),
             prefs.getLong(ENABLED_SINCE, Long.MIN_VALUE),
@@ -141,7 +147,7 @@ object Alerts {
             }
         } else {
             lastDue = null
-            if (active || !reminders) manager.cancel(DUE_ID)
+            if (!reminders || displayed.isNotEmpty()) manager.cancel(DUE_ID)
         }
         if (handled != plan.handled || displayed != showing || prefs.contains(ENABLED_SINCE)) {
             prefs.edit().putStringSet(HANDLED, plan.handled).putStringSet(DISPLAYED, showing)

@@ -1,0 +1,14 @@
+/* Shared surfaces: paint glass only, never change a content container's opacity. */
+:root{--mu-gap:clamp(12px,1.4vw,18px);--mu-focus:color-mix(in srgb,var(--mu-ink) 68%,transparent);--mu-press:calc(90ms * var(--mu-tempo))}
+:where(.mu-float,.mu-glass){background:var(--mu-surface);box-shadow:var(--mu-halo);backdrop-filter:var(--mu-blur);-webkit-backdrop-filter:var(--mu-blur);border-radius:var(--mu-radius)}
+:where(.mu-float){background:var(--mu-panel)}
+:where(button,a,[tabindex],summary):focus-visible{outline:2px solid var(--mu-focus);outline-offset:3px}
+:where(button,summary,[role=button]){touch-action:manipulation}
+html.mu-swiping,html.mu-swiping *{user-select:none!important;-webkit-user-select:none!important;cursor:grabbing}
+.mu-edge-note{position:fixed;left:0;z-index:2147483000;width:44px;height:44px;pointer-events:none;display:grid;place-items:center;border-radius:50%;box-shadow:var(--mu-halo);background:var(--mu-panel);backdrop-filter:var(--mu-blur);color:var(--mu-ink);transition:scale .26s var(--mu-spring),color .16s}
+.mu-edge-note.ready{scale:1.08 .96;color:var(--mu-milk);background:var(--mu-ink)}
+.mu-edge-note svg{pointer-events:none}
+@media(prefers-reduced-motion:reduce){.mu-edge-note{transition:none}}
+@media(forced-colors:active){.mu-edge-note,.mu-toggle,.mu-glass,.mu-float{outline:1px solid ButtonText}}
+html:not(.no-motion) :is(button,summary,a)[data-mean-press=jelly][style*="--mu-pressure"]{scale:calc(1 - var(--mu-pressure) * .032) calc(1 - var(--mu-pressure) * .078)!important;transition-property:background-color,color,box-shadow!important}
+html [data-mean-press=jelly]>.mean-jelly-actor[style*="opacity"]{transition:none}

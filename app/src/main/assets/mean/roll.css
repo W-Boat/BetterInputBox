@@ -1,0 +1,5 @@
+mean-number{display:inline;pointer-events:none;font:inherit;color:inherit;white-space:inherit;font-variant-numeric:tabular-nums}
+mean-digit{display:inline-block;font:inherit;vertical-align:baseline;overflow:clip;clip-path:inset(0);position:relative}
+mean-reel{display:block;position:relative;line-height:inherit}
+mean-reel:before{content:attr(data-prev);position:absolute;inset:0;text-align:center;transform:translateY(calc(-100% * var(--dir)));pointer-events:none}
+.me-total data,.me-total small,.period,.date data,.stamp,.slot b,.lib-head sup,.demo :is(time,output),#tools output,#partCount{font-variant-numeric:tabular-nums}

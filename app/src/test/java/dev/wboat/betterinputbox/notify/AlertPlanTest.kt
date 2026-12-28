@@ -49,6 +49,22 @@ class AlertPlanTest {
         assertEquals(listOf(renamed), repeat.visible)
     }
 
+    @Test fun backupAfterExactAlarmDoesNotRingTwiceOrLoseTheNextDeadline() {
+        val simultaneous = tea.copy(id = 3L, title = "取书")
+        val items = listOf(tea, simultaneous, train)
+        val exact = plan(items, 100L)
+        assertTrue(exact.ring)
+        assertEquals(listOf(tea, simultaneous), exact.visible)
+        val backup = plan(items, 160L, exact.handled, exact.handled)
+        assertFalse(backup.ring)
+        assertEquals(exact.visible, backup.visible)
+        assertEquals(200L, backup.next)
+        val newDue = plan(listOf(simultaneous, train), 200L, backup.handled, backup.handled)
+        assertTrue(newDue.ring)
+        assertEquals(listOf(train, simultaneous), newDue.visible)
+        assertNull(newDue.next)
+    }
+
     @Test fun completionOrCancellationRemovesStaleRowsAndReschedulingCanRingAgain() {
         val delivered = plan(listOf(tea, train), 210L)
         val cancelled = plan(listOf(train.copy(due = null)), 210L, delivered.handled, delivered.handled)

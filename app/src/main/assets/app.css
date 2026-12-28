@@ -1,0 +1,77 @@
+/* Mean layout. All surfaces and control behaviour live in mean/. */
+:root{--ac-ink:var(--ink);--gutter:clamp(17px,5.3vw,29px);--surface:radial-gradient(ellipse 83% 430px at 2% 0,var(--peach),transparent 90%),radial-gradient(ellipse 74% 410px at 99% 0,var(--mint),transparent),var(--bg)}
+html,body,#book{height:100%;width:100%;overflow:hidden;overscroll-behavior:none;min-height:0}
+body{background:var(--bg);user-select:none;-webkit-user-select:none}
+#book{max-width:780px;margin:auto;isolation:isolate;position:relative}
+button,input,textarea,select{min-width:0;max-width:100%;box-sizing:border-box;outline-offset:1px}
+input,textarea{user-select:text;-webkit-user-select:text}
+button{overflow-wrap:anywhere;-webkit-touch-callout:none}
+button:focus:not(:focus-visible){outline:none}
+body .demo.adapter{position:relative;display:block;container-type:normal;height:auto;min-width:0;width:100%;overflow:visible;border-radius:0;background:none;box-shadow:none}
+.adapter .mc-strip,.adapter .lab-pair{width:100%}
+.page{display:flex;flex-direction:column;position:absolute;inset:0;overflow:hidden;background:var(--surface);contain:layout paint;touch-action:pan-y pinch-zoom}
+.page[inert]{pointer-events:none}
+.page:not([data-page=home]){--surface:radial-gradient(ellipse 70% 265px at 6% -90px,var(--peach),transparent 99%),radial-gradient(ellipse 80% 290px at 99% -108px,var(--mint),transparent),var(--bg)}
+.page-header,.tools,.actions,.row,.action{display:flex;align-items:center}
+.page-header{padding:8px max(10px,calc(var(--gutter) - 9px));min-height:62px;gap:8px;flex:none}
+h1,h2,h3,p{margin:0;font-weight:400}
+h1,h2,.library-text{font-family:var(--song)}
+h1{font-size:23px;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.025em}
+h2{font-size:21px;margin:5px 0 8px}
+.tools{min-width:0;max-width:65%;gap:3px}
+.page-body{position:relative;flex:1;min-height:0;padding:8px var(--gutter) 38px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;overflow-wrap:anywhere;scroll-padding:18px}
+.page-body::-webkit-scrollbar,.segments::-webkit-scrollbar{display:none}
+.action{position:relative;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:8px 17px;font-size:15px;line-height:1.4;flex:none}
+.action.ico-btn{display:inline-grid;padding:0;width:44px;height:44px}
+.action.ico-btn:active,.action.bare:active{background-color:var(--base)}
+.action.bare,.action.danger{padding-inline:8px;border-radius:14px}
+.action.danger{color:var(--sun)}
+.actions{flex-wrap:wrap;gap:10px;margin:9px 0}
+.demo.adapter .lab-pair button{height:auto;min-height:45px;line-height:1.4}
+.demo.adapter .lab-pair .danger:last-child{background:var(--sun);color:var(--milk)}
+.group{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:9px;margin:9px 0 25px}
+.group:empty,.actions:empty{display:none}
+.group>.action{align-self:flex-start}
+.group>.action.solid{align-self:stretch}
+.row{width:100%;min-height:51px;text-align:left;gap:11px;padding:6px 0;font:16.5px/1.56 system-ui;overflow-wrap:anywhere;border-radius:13px}
+.row-label{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1;gap:3px}
+.row-name{white-space:pre-line;font-weight:400}
+.hint,.caption{font:14px/1.65 system-ui;color:var(--muted);overflow-wrap:anywhere}
+.hint{white-space:pre-line}
+.row>.hint{max-width:45%;text-align:right}
+.toggle{display:inline-flex;flex:none;align-items:center;min-height:42px}
+.field.mi{display:grid;gap:2px;width:100%;min-width:0;padding:10px 0 7px;border-radius:0;box-shadow:none;align-items:center}
+.field.mi :is(input,textarea,select){width:100%;background:none;outline:none;padding:6px 0 7px;font:18px/1.45 var(--song);color:var(--ink);border:0;border-radius:0;border-bottom:1px solid var(--hair);min-height:44px;transition:border-color .18s}
+.field.mi :is(input,select)[type],.field.mi select{font:16px/1.48 system-ui}
+.field.mi textarea{resize:vertical}
+.field.mi :is(input,textarea,select):focus{border-color:var(--green)}
+.field.mi:focus-within .caption{color:var(--green)}
+.field.mi select{padding-right:6px}
+.field.mi select option{background:var(--paper)}
+.field.mi input[type=password]{letter-spacing:.1em}
+.tools .picker{padding:0;width:auto;min-width:55px}
+.tools .picker select{border:0;font-size:15px}
+.adapter .mc-strip{grid-template-columns:repeat(var(--mc-count),minmax(0,1fr));height:auto;min-height:48px}
+.adapter .mc-strip button{font-size:15px;min-height:40px;padding:0 3px;white-space:nowrap}
+.adapter .mc-slug{width:calc((100% - 8px)/var(--mc-count))}
+.demo.adapter.scroll-strip{overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;padding:5px 2px 12px}
+.scroll-strip .mc-strip{min-width:calc(61px * var(--mc-count));touch-action:pan-x pan-y}
+.loading{display:grid;place-items:center;min-height:86px}
+.loading .fb-balls button{display:block;width:85px;cursor:default}
+.loading svg{display:block;width:100%}
+dialog{border:none;padding:0;overflow:auto;color:var(--ink);max-height:90%;max-width:min(88%,420px);width:100%;overscroll-behavior:contain;outline:none}
+dialog::backdrop{background:#211f192e;backdrop-filter:blur(3px)}
+.ml-question.lab-float{background:var(--shell),color-mix(in srgb,var(--paper) 90%,transparent);padding:24px}
+.ml-question::after{display:none}
+.ml-question .hint{margin:9px 0 20px}
+.ml-sheet.bottom-sheet{position:fixed;inset:auto 0 0;max-width:620px;margin:0 auto;max-height:94%;width:100%;height:auto;overflow:auto;background:var(--shell),color-mix(in srgb,var(--paper) 89%,transparent);transition:transform .32s var(--spring);padding:0 var(--gutter) 13px}
+.ml-sheet.bottom-sheet.ml-loose{transition:none}
+.ml-sheet.bottom-sheet>div{height:auto;overflow:visible}
+.ml-sheet .ml-handle{height:34px}
+.bottom-sheet .group{margin:0 0 10px;gap:2px}
+#labToast{bottom:calc(98px + env(safe-area-inset-bottom));max-width:min(90%,520px);overflow:hidden;background:var(--shell),var(--paper)}
+#labToast.ml-undo{pointer-events:auto;padding-block:3px;gap:14px}
+#labToast.ml-undo button{color:var(--green)}
+.no-motion *,.no-motion *::before,.no-motion *::after{animation-duration:0s!important;transition-duration:0s!important;scroll-behavior:auto!important}
+@media (max-height:440px){.page-header{min-height:48px;padding-block:2px}.page-body{padding-top:0}.ml-sheet.bottom-sheet{max-height:100%}}
+@media (min-width:781px){body{background:var(--surface)}.page{max-width:780px}.page-body{padding-inline:38px}}

@@ -1,0 +1,9 @@
+.ml-sheet{position:absolute;inset:47% 0 0;padding:0 21px;border-radius:26px 26px 0 0;background:var(--shell),var(--ml-mist);backdrop-filter:blur(14px);box-shadow:inset 0 1px var(--edge),0 -4px 20px #1b1b171b;overflow:hidden;transform-origin:50% 100%;transition:top calc(.45s * var(--tempo)) var(--spring),transform calc(.38s * var(--tempo)) var(--spring),border-radius var(--ml-t) var(--spring)}
+.ml-sheet>div{height:calc(100% - 30px);padding-bottom:8px;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
+.ml-sheet .ml-handle{width:100%;height:30px;display:grid;place-items:center;touch-action:none;cursor:ns-resize}
+.ml-handle i{width:38px;height:4px;background:var(--muted);opacity:.46;border-radius:3px;transition:width var(--ml-t) var(--spring)}
+.ml-handle.ml-drag i{width:54px}
+.ml-question strong{font-size:18px;margin-left:4px}
+.ml-question small{margin:3px 4px 14px}
+.ml-toast button,.ml-undo button{border-left:1px solid var(--hair);padding-left:11px;font-size:13px;font-weight:600}
+.ml-undo i{position:absolute;bottom:0;left:7%;width:86%;height:2px;background:var(--green);transform-origin:left}

@@ -1,0 +1,29 @@
+.cal-navigation,
+.cal-time {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+}
+
+.cal-time {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.cal-editor,
+.cal-dates {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.cal-navigation > label,
+.cal-time > label,
+.cal-editor > label {
+    min-width: 0;
+}
+
+@media (max-width: 335px) {
+    .cal-time { grid-template-columns: minmax(0, 1fr); }
+}

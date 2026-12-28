@@ -1,0 +1,55 @@
+/* Agent tactile vocabulary. Only explicit action surfaces opt in. The shared
+   gesture engine owns tracking; this separate visual layer cannot move text,
+   alter a hit zone, produce a second click or replace browser semantics. */
+:where([data-mean-press=jelly]) {
+  --ac-dent-width:27px;--ac-dent-height:13px;
+  --ac-dent-shadow:color-mix(in srgb,var(--ac-ink) 13%,transparent);
+  --ac-dent-lip:color-mix(in srgb,var(--mu-shine) 55%,transparent);
+  position:relative;isolation:isolate;-webkit-tap-highlight-color:transparent;
+}
+:where(.mz-screen .mz-well,.m43-activity .mact-head,.ce .ce-order-item,.m45r-root summary,.g-starter,.m45l-dialog .m45l-result)[data-mean-press=jelly] {
+  --ac-dent-width:44px;--ac-dent-height:19px;
+}
+:where([data-mean-press=jelly])>.mean-jelly-actor {
+  display:block;position:absolute;margin:0;padding:0;inset:0;max-inline-size:none;min-inline-size:0;
+  border:0;border-radius:inherit;background:none;pointer-events:none;overflow:hidden;
+  z-index:-1;opacity:0;transform:none;transition:opacity calc(255ms * var(--tempo,1)) cubic-bezier(.24,.65,.29,.99);
+}
+:where([data-mean-press=jelly])>.mean-jelly-actor::before {
+  content:"";position:absolute;
+  left:var(--ac-point-x,50%);top:var(--ac-point-y,50%);
+  width:calc(2 * var(--ac-dent-width));height:calc(2 * var(--ac-dent-height));
+  transform:translate(-50%,-50%) scale(1.13,1.1);border-radius:50%;
+  /* A concave edge has a dark upper lip, a clear trough and a lit lower lip.
+     Two offset ellipses and a mask only change the paper where it was touched. */
+  background:
+    radial-gradient(ellipse 54% 49% at 50% 35%,var(--ac-dent-shadow),transparent 80%),
+    radial-gradient(ellipse 59% 37% at 50% 66%,var(--ac-dent-lip) 17%,transparent 77%),
+    radial-gradient(ellipse 73% 47% at 50% 53%,color-mix(in srgb,var(--ac-ink) 6%,transparent),transparent 70%);
+  mask-image:radial-gradient(ellipse 78% 80%,#000 23%,transparent 72%);
+  transition:transform calc(298ms * var(--tempo,1)) cubic-bezier(.19,.86,.24,1.08);
+}
+/* Small bright return edge, close to the trough rather than a full ripple. */
+:where([data-mean-press=jelly])>.mean-jelly-actor::after{
+ content:"";position:absolute;left:var(--ac-point-x,50%);top:var(--ac-point-y,50%);
+ width:calc(var(--ac-dent-width) * 1.16);height:calc(var(--ac-dent-height) * .92);
+ border:0;border-bottom:1px solid color-mix(in srgb,var(--mu-shine) 84%,var(--ac-paper));border-radius:50%;
+ transform:translate(-50%,-29%) scale(.92,.78);opacity:.62;
+ mask-image:radial-gradient(ellipse 54% 55%,#000 40%,transparent 100%);
+}
+:where([data-mean-press=jelly])>.mean-jelly-actor[data-state=hold]{opacity:1;transition-duration:calc(93ms * var(--tempo,1))}
+:where([data-mean-press=jelly])>.mean-jelly-actor[data-state=hold]::before{
+  transform:translate(-50%,-49%) scale(.89,.74);transition-duration:calc(118ms * var(--tempo,1));
+}
+:where([data-mean-press=jelly])>.mean-jelly-actor[data-state=idle]{opacity:0;transition:none}
+:root[data-tone=dark] :where([data-mean-press=jelly]){
+  --ac-dent-shadow:color-mix(in srgb,#000 56%,transparent);
+  --ac-dent-lip:color-mix(in srgb,var(--mu-shine) 71%,transparent);
+}
+:where([data-mean-press=jelly]):focus-visible{outline:2px solid var(--ac-ink);outline-offset:2px}
+.no-motion :where([data-mean-press=jelly])>.mean-jelly-actor{display:none!important}
+@media(prefers-reduced-motion:reduce){:where([data-mean-press=jelly])>.mean-jelly-actor{display:none!important}}
+@media(forced-colors:active){
+ :where([data-mean-press=jelly])>.mean-jelly-actor{display:none!important}
+ :where([data-mean-press=jelly]):focus-visible{outline-color:Highlight}
+}

@@ -1,0 +1,156 @@
+/* Shared skin; selectors target controls, never an entire route or a card's content. */
+:where([data-tactile],[data-mean-press]){
+ --tc-touch-x:50%;--tc-touch-y:38%;
+ --tc-depth:var(--mu-edge);--tc-tempo:var(--mu-tempo);--tc-ease:var(--mu-ease);--tc-spring:var(--mu-spring);
+ --tc-peach-hi:var(--mu-peach-light);--tc-peach-lo:var(--mu-peach);
+ --tc-mint-hi:var(--mu-mint-light);--tc-mint-lo:var(--mu-mint);--tc-path-ink:var(--mu-ink);
+}
+[data-mean-scrub]{touch-action:pan-y}
+[data-tactile=press],[data-mean-press]:not(.mean-search-field,[data-mean-press=jelly]){position:relative;-webkit-tap-highlight-color:transparent}
+:is([data-tactile=press],[data-mean-press]:not(.mean-search-field,[data-mean-press=jelly])).tc-pressed::after{
+ content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+ background:radial-gradient(ellipse 52px 28px at var(--tc-touch-x) var(--tc-touch-y),var(--mu-lens),transparent 76%)
+}
+.mu-toggle{box-sizing:border-box;position:relative;touch-action:manipulation}
+.mu-toggle:where(:not(.pref,.icon,.tc-track)),.mean-search-clear{color:inherit;font:var(--mu-font)}
+.mu-toggle[data-tactile=lamp]{touch-action:pan-y}
+button.mu-toggle:where(:not(.pref,.icon,.tc-track)) {display:inline-flex;align-items:center;justify-content:center;gap:9px;min-width:36px;min-height:36px;padding:0 4px;border:0;border-radius:12px;background:none}
+button.mu-toggle:where(:not(.pref,.icon,.tc-track)):has(.mu-caption){justify-content:flex-start}
+button[data-tactile]:focus-visible,.mean-search-clear:focus-visible,.mu-toggle:focus-visible{outline:2px solid var(--mu-ink);outline-offset:2px}
+button[data-tactile]:is(:disabled,[aria-disabled=true]){cursor:default}
+/* The same moving peach/mint lens is shared by settings, checklists,
+   and every Agent A2UI surface. The second layer is slid and faded;
+   we never ask the browser to interpolate two background declarations. */
+.mu-toggle{
+ --tc-phase:var(--tc-progress,var(--tc-dest,0));--tc-travel:calc(38% * var(--tc-phase));
+ --tc-sweep-time:calc(345ms * var(--tc-tempo));--tc-ink-float:var(--mu-ink);
+ --tc-fill-mint:color-mix(in srgb,var(--tc-mint-lo) 77%,#a9cfbf);
+ --tc-fill-warm:color-mix(in srgb,var(--tc-peach-lo) 74%,#e8bb97);
+}
+:root[data-tone=dark] .mu-toggle{
+ --tc-fill-mint:color-mix(in srgb,var(--tc-mint-lo) 85%,#75a994);
+ --tc-fill-warm:color-mix(in srgb,var(--tc-peach-lo) 81%,#c08c69);
+}
+button[data-tactile] .tc-track,button[data-tactile].tc-track{
+ position:relative;isolation:isolate;display:block;flex:none;box-sizing:border-box;width:var(--mu-toggle-w);height:var(--mu-toggle-h);
+ border:0;border-radius:999px;background:linear-gradient(124deg,var(--tc-peach-hi) 4%,var(--tc-fill-warm) 98%);
+ box-shadow:inset 0 0 0 1px var(--tc-depth),inset 0 1px 1px var(--mu-shine),inset 0 -3px 6px var(--mu-shade)
+}
+button[data-tactile] .tc-track::after,button[data-tactile].tc-track::after{
+ content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+ background:linear-gradient(124deg,var(--tc-fill-warm) 4%,var(--tc-mint-hi) 30%,var(--tc-fill-mint) 66%,var(--tc-mint-hi) 100%);
+ background-size:195% 100%;background-position:calc(12% + var(--tc-travel)) 50%;
+ box-shadow:inset 0 0 0 1px var(--tc-depth),inset 0 1px 1px var(--mu-shine),inset 0 -3px 6px var(--mu-shade);
+ opacity:var(--tc-phase);transform:none;transition:opacity var(--tc-sweep-time) var(--tc-ease),background-position var(--tc-sweep-time) var(--tc-ease)
+}
+button.mu-toggle .tc-gleam{
+ position:absolute;z-index:0;inset:1px;border-radius:inherit;pointer-events:none;
+ background:radial-gradient(ellipse 13px 7px at var(--tc-touch-x) var(--tc-touch-y),var(--mu-shine),transparent);
+ opacity:0;transition:opacity calc(160ms * var(--tc-tempo)) var(--tc-ease)
+}
+button.mu-toggle.tc-pressed .tc-gleam{opacity:.77}
+button[data-tactile][aria-checked=true]{--tc-dest:1}
+button.mu-toggle.mu-dragging .tc-track::after,button.mu-toggle.mu-dragging.tc-track::after{transition:none}
+button[data-tactile] .tc-knob{
+ position:absolute;isolation:isolate;z-index:1;display:grid;place-items:center;inset-block-start:var(--tc-inset,3px);inset-inline-start:var(--tc-inset,3px);
+ width:var(--tc-size,var(--mu-knob-size));height:var(--tc-size,var(--mu-knob-size));border-radius:50%;box-sizing:border-box;pointer-events:none;
+ color:var(--mu-milk);
+ background:radial-gradient(ellipse at var(--tc-touch-x) var(--tc-touch-y),var(--mu-shine),transparent 66%), var(--mu-paper);
+ box-shadow:inset 0 0 0 1px var(--tc-depth),inset 0 1px 1px var(--mu-shine),0 2px 5px var(--mu-shade);
+ translate:calc(var(--tc-sign,1) * var(--tc-distance,calc(var(--mu-toggle-w) - var(--mu-knob-size) - 2 * var(--tc-inset,3px))) * var(--tc-phase)) 0;
+ transform:none;transform-origin:var(--tc-touch-x) var(--tc-touch-y);
+ transition:translate calc(290ms * var(--tc-tempo)) var(--tc-spring),scale calc(220ms * var(--tc-tempo)) var(--tc-spring),background-color calc(180ms * var(--tc-tempo)) var(--tc-ease);
+}
+button.mu-toggle:dir(rtl){--tc-sign:-1}
+button[data-tactile] .tc-knob::before{
+ content:'';position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+ background:linear-gradient(146deg,color-mix(in srgb,var(--tc-ink-float) 83%,var(--tc-fill-mint)),var(--tc-ink-float) 72%);
+ opacity:var(--tc-phase);transition:opacity var(--tc-sweep-time) var(--tc-ease)
+}
+button[data-tactile][aria-checked=false] .tc-knob svg{color:var(--mu-ink)}
+button[data-tactile] .tc-knob svg{transition:color calc(150ms * var(--tc-tempo)) var(--tc-ease)}
+button[data-tactile].mu-dragging .tc-knob::before{transition:none}
+button[data-tactile].tc-pressed .tc-knob{scale:1.09 .85;transition-duration:calc(115ms * var(--tc-tempo))}
+button[data-tactile].mu-dragging .tc-knob{transition-property:scale,background-color}
+button[data-tactile] .tc-glyph{
+ display:block;width:26px;height:26px;flex:none;overflow:visible;fill:none;transform-origin:var(--tc-touch-x) var(--tc-touch-y);
+ transition:scale calc(240ms * var(--tc-tempo)) var(--tc-spring)
+}
+button[data-tactile] .tc-peach-hi{stop-color:var(--tc-peach-hi)}button[data-tactile] .tc-peach-lo{stop-color:var(--tc-peach-lo)}
+button[data-tactile] .tc-mint-hi{stop-color:var(--tc-mint-hi)}button[data-tactile] .tc-mint-lo{stop-color:var(--tc-fill-mint)}
+button[data-tactile] .tc-cell-base{stroke:var(--tc-depth);stroke-width:1}
+button[data-tactile] .tc-cell-active{opacity:var(--tc-phase);transition:opacity var(--tc-sweep-time) var(--tc-ease)}
+button[data-tactile] .tc-cell-drift{translate:8px -2px;transition:translate var(--tc-sweep-time) var(--tc-ease)}
+button[data-tactile][aria-checked=true] .tc-cell-drift{translate:-3px 1px}
+button[data-tactile] .tc-cell-edge{stroke-width:.85}
+button[data-tactile] .tc-glyph .tc-path{stroke:var(--tc-path-ink);stroke-width:2.05;stroke-dasharray:1;stroke-dashoffset:1;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:stroke-dashoffset calc(250ms * var(--tc-tempo)) var(--tc-ease),opacity calc(145ms * var(--tc-tempo)) var(--tc-ease)}
+button[data-tactile][aria-checked=true] .tc-glyph .tc-path{stroke-dashoffset:0;opacity:1}
+button[data-tactile].tc-pressed .tc-glyph{scale:1.09 .85;transition-duration:calc(115ms * var(--tc-tempo))}
+.mean-curve{position:relative;height:48px;touch-action:pan-y;user-select:none;cursor:grab;min-width:0}
+.mean-curve svg{display:block;width:100%;height:48px;overflow:visible;fill:none;stroke:var(--mu-edge);stroke-width:4;stroke-linecap:round;pointer-events:none}
+.mean-curve path:last-child{stroke:var(--mu-ink)}
+.mean-curve input.mean-curve-input{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;padding:0;margin:0;pointer-events:none}
+.mean-curve-thumb,.mean-curve-value{position:absolute;left:var(--mean-curve-x);top:var(--mean-curve-y);transform:translate(-50%,-50%);pointer-events:none;transition:top calc(220ms * var(--mu-tempo)) var(--mu-spring)}
+.mean-curve-thumb{border:2px solid var(--mu-ink);background:var(--mu-glass);width:21px;height:21px;border-radius:50%;box-sizing:border-box;box-shadow:inset 0 1px 1px var(--mu-shine),0 2px 5px var(--mu-shade)}
+.mean-curve-value{font:14px/1.3 var(--math,system-ui);background:var(--mu-ink);color:var(--mu-milk);border-radius:20px;padding:4px 8px;min-width:40px;text-align:center;white-space:nowrap;margin-top:-26px}
+.mean-curve:focus-within .mean-curve-thumb{outline:2px solid var(--mu-ink);outline-offset:3px}
+.mean-curve.mean-disabled{opacity:.48;cursor:default}
+.mean-curve-dragging{cursor:grabbing}
+.mean-curve-dragging :is(.mean-curve-thumb,.mean-curve-value){transition:none}
+.mean-search-field{--mu-search-ring:var(--mu-edge)}
+.mean-search-field.mu-created-search{
+ display:flex;align-items:center;gap:8px;padding:5px 8px 5px 12px;border-radius:15px;border:1px solid var(--mu-search-ring);background:var(--mu-glass);position:relative
+}
+.mean-search-field.mu-created-search input{min-width:0;width:100%;font:16px/1.45 system-ui;color:var(--mu-ink);background:transparent;border:0;padding:5px 0;outline-offset:1px}
+.mean-search-field:is(:focus-within,.tc-pressed){--mu-search-ring:color-mix(in srgb,var(--mu-ink) 36%,transparent)}
+.mean-search-field.tc-pressed{box-shadow:inset 0 1px 3px var(--mu-lens)}
+.mean-search-field .mean-search-mark,.mean-search-field .mean-search-clear{display:inline-grid;place-items:center;flex:none}
+.mean-search-mark{width:20px;height:20px;color:var(--mu-muted)}
+.mean-search-mark svg,.mean-search-clear svg{width:17px;height:17px;pointer-events:none}
+.mean-search-field button.mean-search-clear{padding:0;min-width:32px;min-height:32px;border-radius:99px;color:var(--mu-muted);background:var(--mu-wash);border:0}
+.mean-search-field button.mean-search-clear[hidden],.mu-suggestions[hidden]{display:none!important}
+.mean-search-field input::-webkit-search-cancel-button{display:none}
+.mean-search-field button.mean-search-clear:hover{color:var(--mu-ink)}
+.mu-suggestions{padding:5px;border:1px solid var(--mu-edge);border-radius:14px;background:var(--mu-paper);display:grid;gap:2px;max-height:min(36dvh,280px);overflow:auto}
+.mu-option{display:grid;gap:2px;padding:8px 10px;border-radius:9px;color:var(--mu-ink);font:var(--mu-font);cursor:pointer;overflow-wrap:anywhere}
+.mu-option[aria-selected=true],.mu-option:hover{background:var(--mu-wash);box-shadow:inset 2px 0 var(--mu-ink)}
+.mu-option small{color:var(--mu-muted);font-size:12px}
+@media(any-pointer:coarse){.mean-search-field button.mean-search-clear{min-width:38px;min-height:38px}.mu-toggle:where(:not(.pref,.icon,.tc-track)){min-width:44px;min-height:44px}}
+.no-motion :is(.tc-knob,.tc-glyph,.tc-path,.tc-cell-active,.tc-cell-drift,.tc-gleam,.tc-knob svg,.mean-curve-thumb,.mean-curve-value),.no-motion .tc-track::after,.no-motion .tc-knob::before{transition:none!important;animation:none!important;scale:none!important}
+@media(prefers-reduced-motion:reduce){:is(.tc-knob,.tc-glyph,.tc-path,.tc-cell-active,.tc-cell-drift,.tc-gleam,.tc-knob svg,.mean-curve-thumb,.mean-curve-value),.tc-track::after,.tc-knob::before{transition:none!important;animation:none!important;scale:none!important}}
+@media(forced-colors:active){
+ button[data-tactile] .tc-knob{forced-color-adjust:none;background:CanvasText!important;color:Canvas!important}
+ button[data-tactile][aria-checked=true] .tc-knob{background:Highlight!important;color:HighlightText!important}
+ button[data-tactile] .tc-knob::before,button[data-tactile] .tc-track::after,button[data-tactile].tc-track::after,button[data-tactile] .tc-gleam,.tc-cell-active,.tc-cell-edge{display:none}
+ button[data-tactile] .tc-track,button[data-tactile].tc-track{outline:1px solid CanvasText}
+ button[data-tactile] .tc-glyph .tc-cell-base{forced-color-adjust:none;fill:Canvas!important;stroke:CanvasText}
+ button[data-tactile] .tc-glyph .tc-path{stroke:CanvasText}
+ button[data-tactile][aria-checked=true] .tc-glyph .tc-cell-base{fill:Highlight!important;stroke:Highlight}
+ button[data-tactile][aria-checked=true] .tc-glyph .tc-path{forced-color-adjust:none;stroke:HighlightText}
+ .mean-curve path:last-child{stroke:CanvasText}.mean-curve-thumb{border-color:CanvasText}
+}
+@media(forced-colors:active){
+ button.mu-toggle :is(.tc-knob,.tc-track),button.mu-toggle.tc-track{box-shadow:none!important;background-image:none!important}
+ button.mu-toggle :is(.tc-knob,.tc-glyph,.tc-path){transition:none!important;scale:none!important}
+ button.mu-toggle:focus-visible{outline:2px solid Highlight;outline-offset:2px}
+}
+
+/* v43 host geometry bridge; the shared actors and surfaces are in ui/controls.css. */
+button[data-tactile=lamp].tc-track{--tc-size:32px;--tc-inset:4px;--tc-distance:36px;--mu-toggle-w:76px;--mu-toggle-h:40px}
+#motion.tc-track::before{content:'';position:absolute;inset:-8px -4px}
+#mine .pref[data-tactile] .tc-track::before{content:none}
+#motion.tc-track:disabled{opacity:.65;cursor:default}
+#day .task.done:has(.tc-glyph){opacity:1}
+#day .task.done:has(.tc-glyph) .summary{opacity:.61}
+#day button[data-tactile=todo] .tc-glyph{width:26px;height:26px}
+/* The rail material is intentionally owned only by the shared toggle. */
+#mine .pref[data-tactile]:active>svg{transform:none}
+#mine .pref[data-tactile]:active{color:inherit}
+.demo .mc-lamp-row button[data-tactile] .tc-knob{transform:none}
+/* 004 keeps the original paper-and-progress specimen, with the check's ink semantics. */
+html .demo .mc-tasks>i{background:var(--mu-ink)}
+
+/* Layout bridges: a specimen or host can vary its spacing, never its control skin. */
+html .demo .mc-spacing .mean-curve{margin-top:12px}
+html #tools .mean-curve{margin-bottom:-1px}
+html #tools .mean-curve:has(#speed){margin-bottom:-8px}

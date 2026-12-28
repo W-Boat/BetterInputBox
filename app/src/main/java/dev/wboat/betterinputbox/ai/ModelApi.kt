@@ -45,9 +45,14 @@ object ModelApi {
         suggestionTitles(terms, chatText(reply))
     }
 
-    suspend fun ask(context: Context, question: String): String = modelIo {
+    suspend fun ask(context: Context, question: String): String = ask(context, question, null)
+
+    internal suspend fun ask(context: Context, question: String, expected: SavedModel?): String = modelIo {
         if (question.isBlank()) throw ModelError("请输入问题。")
         chatText(request {
+            if (expected != null && expected != ModelStore.saved(context)) {
+                throw ModelError("模型设置已更改，请重新确认。")
+            }
             val (service, id) = ModelStore.active(context)
             service.chat(chatBody(id, question.trim()))
         })
@@ -74,8 +79,8 @@ object ModelApi {
         }
     }
 
-    private suspend fun request(create: () -> Request): JSONObject {
-        val text = suspendCancellableCoroutine<String> { continuation ->
+    private suspend fun request(create: () -> Request): JSONObject =
+        suspendCancellableCoroutine { continuation ->
             // Check the active configuration and register the call under the same lock as disable.
             synchronized(ModelStore) {
                 if (!continuation.isActive) return@synchronized
@@ -87,13 +92,15 @@ object ModelApi {
                     }
 
                     override fun onResponse(call: Call, response: Response) {
-                        continuation.resumeWith(runCatching { response.use { it.readReply() } })
+                        continuation.resumeWith(runCatching {
+                            val raw = response.use { it.readReply() }
+                            val key = requireNotNull(call.request().header("Authorization")).removePrefix("Bearer ")
+                            checkedReply(raw, key)
+                        })
                     }
                 })
             }
         }
-        return JSONObject(text)
-    }
 }
 
 internal fun Service.requestBuilder(path: String) = Request.Builder()

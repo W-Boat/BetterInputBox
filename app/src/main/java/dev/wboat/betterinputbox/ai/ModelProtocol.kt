@@ -42,9 +42,31 @@ internal class Service private constructor(val address: String, val key: String)
             if (key.length !in 1..8192 || key.any { it.code !in 33..126 }) {
                 throw ModelError("请检查 API 密钥，不能包含空格或换行。")
             }
+            requireNoCredential(base, key)
             return Service(base, key)
         }
     }
+}
+
+internal fun requireNoCredential(text: String, key: String) {
+    if (text == key || (key.length >= 6 && text.contains(key))) {
+        throw ModelError("内容中出现了 API 密钥，操作已停止。")
+    }
+}
+
+// Check the decoded fields that can reach the WebView or be persisted as a journal entry.
+internal fun checkedReply(body: String, key: String): JSONObject {
+    val reply = JSONObject(body)
+    val message = reply.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+    (message?.opt("content") as? String)?.let { requireNoCredential(it, key) }
+    val models = reply.optJSONArray("data")
+    if (models != null) {
+        for (index in 0 until models.length()) {
+            val id = models.optJSONObject(index)?.opt("id") as? String ?: continue
+            requireNoCredential(id, key)
+        }
+    }
+    return reply
 }
 
 private fun validModelId(id: String) = id.length in 1..256 &&

@@ -1,0 +1,22 @@
+.sig{width:min(93%,365px);position:relative;display:grid;justify-items:center;align-items:center;user-select:none;--sig-soft:calc(.32s * var(--tempo)) var(--spring);--sig-turn:calc(.28s * var(--tempo)) var(--ease)}
+.sig button{transition:scale var(--sig-soft),color var(--sig-turn),background var(--sig-turn)}
+.sig .sig-dual{display:flex;align-items:center;padding:4px;gap:2px}
+.sig-75{gap:7px}
+.sig-kitten{display:grid;place-items:center;width:min(96%,251px);position:relative;border-radius:32px;touch-action:manipulation}
+.sig-kitten>svg{width:100%;overflow:visible}
+.sig-kitten :is(.sig-wag,.sig-head,.sig-love,.sig-pencil,.sig-volume){transform-box:fill-box;transform-origin:center;transition:transform var(--sig-turn),opacity var(--sig-turn)}
+.sig-kitten .sig-wag{transform-origin:left bottom}
+.sig-kitten :is(.sig-love,.sig-dots,.sig-shut,.sig-zzz,.sig-pencil){opacity:0}
+.sig-75[data-mode='1'] .sig-pencil,.sig-75[data-mode='2'] .sig-dots,.sig-75[data-mode='3'] :is(.sig-shut,.sig-zzz),.sig-75.pet .sig-love{opacity:1}
+.sig-75[data-mode='1'] .sig-pencil{animation:sig-write calc(.56s * var(--tempo)) ease-in-out 5;transform-origin:70% 30%}
+.sig-75[data-mode='1'] .sig-head{transform:rotate(9deg) translate(4px,4px)}
+.sig-75[data-mode='1'] .sig-wag{transform:rotate(-14deg)}
+.sig-75[data-mode='2'] .sig-head{transform:translateY(-3px) rotate(-8deg)}
+.sig-75[data-mode='2'] .sig-wag{animation:sig-tail calc(.75s * var(--tempo)) ease-in-out 3}
+.sig-75[data-mode='3'] .sig-eyes{opacity:0}
+.sig-75[data-mode='3'] .sig-head{transform:translate(-6px,10px) rotate(-8deg)}
+.sig-75[data-mode='3'] .sig-wag{transform:rotate(18deg)}
+.sig-75[data-mode='3'] .sig-volume{transform:translateY(10px) scaleY(.72)}
+.sig-75 .sig-dual button{font-size:15px;padding-inline:clamp(10px,3.5cqw,14px)}
+@keyframes sig-write{20%,75%{transform:rotate(-10deg)}50%{transform:rotate(6deg)}}
+@keyframes sig-tail{50%{transform:rotate(-20deg)}}
