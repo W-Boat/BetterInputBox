@@ -27,24 +27,24 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global "$scale" 1
 done
-adb shell dumpsys webviewupdate > "$results/webview.txt"
-timeout 45s adb shell am wait-for-broadcast-idle >/dev/null || true
+adb shell dumpsys webviewupdate | tee "$results/webview.txt"
+timeout 35s adb shell am wait-for-broadcast-idle >/dev/null || true
 adb shell wm dismiss-keyguard
-timeout 45s adb shell am start -W -n "$package/dev.wboat.betterinputbox.MainActivity"
-sleep 6
-adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' > "$results/startup-focus.txt" || true
-adb exec-out screencap -p > "$results/startup.png"
-adb shell am force-stop "$package"
+adb shell pm grant "$package" android.permission.READ_CALENDAR
+adb shell pm grant "$package" android.permission.WRITE_CALENDAR
 adb logcat -b main -b system -b crash -b events -c
+adb logcat -b crash -b system -b main -v threadtime Journey:I AndroidRuntime:E ActivityManager:E DEBUG:E Watchdog:E '*:S' > "$results/live.txt" &
+monitor=$!
 
 # Pull partial evidence before the runner shuts down the emulator, including on timeouts.
 collect_results() {
   local status=$?
   set +e
-  adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' > "$results/finish-focus.txt"
-  adb pull /data/local/tmp/bib/. "$results/screenshots/" || status=1
-  adb logcat -d -b events -v brief am_crash:I am_anr:I '*:S' > "$results/events.txt" || status=1
-  adb logcat -d -b crash -b system -b main -v threadtime AndroidRuntime:E ActivityManager:E DEBUG:E '*:S' \
+  kill "$monitor" 2>/dev/null
+  timeout 8s adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > "$results/finish-focus.txt"
+  timeout 25s adb pull /data/local/tmp/bib/. "$results/screenshots/" || status=1
+  timeout 10s adb logcat -d -b events -v brief am_crash:I am_anr:I '*:S' > "$results/events.txt" || status=1
+  timeout 10s adb logcat -d -b crash -b system -b main -v threadtime AndroidRuntime:E ActivityManager:E DEBUG:E '*:S' \
     > "$results/errors.txt" || status=1
   if grep -Fq "$package" "$results/events.txt" ||
      grep -Fq -e "Process: $package," -e "ANR in $package" -e ">>> $package <<<" "$results/errors.txt"; then
@@ -62,7 +62,7 @@ collect_results() {
 trap collect_results EXIT
 
 # adb can return zero even if the runner crashes, skips tests or reports assertion failures.
-timeout 12m adb shell am instrument -w -r -e disposableEmulator yes \
+timeout 6m adb shell am instrument -w -r -e disposableEmulator yes \
   "$package.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee "$report"
 passed=$(grep -c '^INSTRUMENTATION_STATUS_CODE: 0$' "$report" || true)
 if (( passed < 9 )) || grep -Eq '^INSTRUMENTATION_(FAILED|ABORTED|STATUS_CODE: -)' "$report" ||

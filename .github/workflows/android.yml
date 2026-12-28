@@ -63,7 +63,7 @@ jobs:
   device:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -88,14 +88,14 @@ jobs:
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
-          target: google_apis
-          ram-size: 3072M
+          target: default
+          ram-size: 2560M
           cores: 2
           heap-size: 512M
           disable-animations: false
           profile: pixel_4
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: bash .github/test-emulator.sh
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: timeout -k 15s 10m bash .github/test-emulator.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:

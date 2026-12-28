@@ -68,12 +68,16 @@ abstract class DeviceTest {
             put(Calendars.CALENDAR_DISPLAY_NAME, "本机日历")
             put(Calendars.CALENDAR_ACCESS_LEVEL, Calendars.CAL_ACCESS_OWNER)
             put(Calendars.VISIBLE, 1)
+            put(Calendars.DELETED, 0)
             put(Calendars.SYNC_EVENTS, 1)
             put(Calendars.CALENDAR_TIME_ZONE, "UTC")
             put(Calendars.CALENDAR_COLOR, 0xff006955.toInt())
         }
         val id = ContentUris.parseId(requireNotNull(resolver.insert(uri, data)))
         try {
+            await("visible local test calendar") {
+                runBlocking { dev.wboat.betterinputbox.calendar.CalendarStore(resolver).calendars().any { it.id == id } }
+            }
             test(id)
         } finally {
             resolver.delete(ContentUris.withAppendedId(uri, id), null, null)

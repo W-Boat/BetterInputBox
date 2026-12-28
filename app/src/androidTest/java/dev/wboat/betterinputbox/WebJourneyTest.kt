@@ -37,12 +37,14 @@ class WebJourneyTest : DeviceTest() {
 
     private fun launch(intent: Intent = Intent.makeMainActivity(ComponentName(app, MainActivity::class.java)), test: () -> Unit) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        android.util.Log.i("Journey", "Launching fixture activity")
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
             scenario.onActivity { activity = it }
             val version = WebView.getCurrentWebViewPackage()?.versionName.orEmpty()
             assertTrue("WebView 105+ required, found $version", (version.substringBefore('.').toIntOrNull() ?: 0) >= 105)
             try {
                 await("application window focus", 25_000) { windowMatches { it.hasWindowFocus() } }
+                android.util.Log.i("Journey", "Focused with WebView $version")
                 await("local WebView and native bridge", 35_000) {
                     js("location.href === 'https://appassets.androidplatform.net/assets/index.html' && " +
                         "!!window.B?.native && !!B.state?.today && Array.isArray(B.errors)", loading = true) == true
@@ -87,6 +89,7 @@ class WebJourneyTest : DeviceTest() {
     private fun expect(expression: String) = await(expression) { js(expression) == true }
 
     private fun page(name: String) {
+        android.util.Log.i("Journey", "Checking page $name")
         expect("page?.dataset.page === '$name' && !!body")
         // The active class changes before the old page has finished sliding away.
         SystemClock.sleep(420)
@@ -180,7 +183,10 @@ class WebJourneyTest : DeviceTest() {
         } finally { send(MotionEvent.ACTION_UP, to ?: from) }
     }
 
-    private fun tap(selector: String, text: String? = null) = gesture(target(selector, text))
+    private fun tap(selector: String, text: String? = null) {
+        android.util.Log.i("Journey", "Tapping $selector")
+        gesture(target(selector, text))
+    }
 
     // A real tap must focus the field. Inject only the Unicode payload so these tests don't
     // require a particular keyboard language or a clipboard grant on the runner.
