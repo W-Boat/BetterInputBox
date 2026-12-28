@@ -4,7 +4,7 @@
   const book = document.querySelector('#book'), host = window.JournalHost;
   const B = window.B = { native: !!host, errors: [], state: null };
   const requests = new Map(), routes = new Map(), stack = [];
-  let serial = 0, revision = 0, guardDepth = 0, pendingRefresh, lastState, toastTimer;
+  let serial = 0, revision = 0, accepted = 0, guardDepth = 0, pendingRefresh, lastState, toastTimer;
   const top = () => stack.at(-1);
   const pad = n => String(n).padStart(2, '0');
   function day(d = new Date()) { return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
@@ -229,8 +229,8 @@
   }
   async function refresh(force=false) {
     const version=++revision, data=await call('refresh',{force});
-    if(version<refresh.accepted)return;
-    refresh.accepted=version;
+    if(version<accepted)return;
+    accepted=version;
     const line=JSON.stringify(data);
     if(line===lastState)return;
     lastState=line; B.state=data;

@@ -49,15 +49,18 @@
     host.plan=key;host.hidden=!tasks.length;host.replaceChildren();if(!tasks.length)return;
     const line=el('p','sentence');
     let expanded=false;
-    function layout(){
+    function layout(prioritize=false){
       line.replaceChildren();line.classList.toggle('clamped',!expanded);
       let any=false;
-      for(const must of [false,true]){
-        const entries=tasks.filter(t=>t.must===must);if(!entries.length)continue;
-        if(any)line.append('，');
-        line.append(must?'别忘了':oldDay?'那天想':'今天想');
-        entries.forEach((item,i)=>{if(i)line.append('、');line.append(taskButton(item));});
-        any=true;
+      const ordered=prioritize?[tasks.filter(t=>!t.done),tasks.filter(t=>t.done)]:[tasks];
+      for(const batch of ordered){
+        for(const must of [false,true]){
+          const entries=batch.filter(t=>t.must===must);if(!entries.length)continue;
+          if(any)line.append('，');
+          line.append(must?'别忘了':oldDay?'那天想':'今天想');
+          entries.forEach((item,i)=>{if(i)line.append('、');line.append(taskButton(item));});
+          any=true;
+        }
       }
       line.append('。');
     }
@@ -67,7 +70,12 @@
       const h=line.clientHeight;line.classList.toggle('clamped',!expanded);more.textContent=expanded?'收起':'展开';more.setAttribute('aria-expanded',String(expanded));
       animate(line,[{height:h+'px'},{height:line.clientHeight+'px'}]);
     },'','bare');more.classList.add('fold-line');more.hidden=true;host.append(more);
-    function measure(){if(!expanded&&line.isConnected)more.hidden=line.scrollHeight<=line.clientHeight+2;}
+    let prioritized=false;
+    function measure(){
+      if(expanded||!line.isConnected)return;
+      more.hidden=line.scrollHeight<=line.clientHeight+2;
+      if(!more.hidden&&!prioritized&&tasks.some(t=>t.done)){prioritized=true;layout(true);}
+    }
     requestAnimationFrame(measure);document.fonts.ready.then(measure);
     const observer=new ResizeObserver(measure);observer.observe(line);
     host.release?.();host.release=()=>observer.disconnect();
@@ -170,7 +178,7 @@
         if(added.length){files.push(...added);temporary=false;draw();}
       }
       action('图片','image',()=>pick(true));action('文件','folder',()=>pick(false));
-      action('事项','check',()=>go('edit',{title:input.value.slice(0,500),onSave:()=>{if(input.value.length<=500&&!files.length)restore({});}}));
+      action('事项','check',()=>go('edit',{title:hidden?'':input.value.slice(0,500),onSave:()=>{if(!hidden&&input.value.length<=500&&!files.length)restore({});}}));
       action('日程','calendar',()=>go('calendar',{title:hidden?'':input.value.slice(0,160)}));
       const lines=group('',B.toggle('仅保留原文',plain,v=>{plain=v;draw();}),B.toggle('私密保存',hidden,v=>{hidden=v;temporary=false;draw();}));
       if(!files.length)lines.append(row('临时保存 30 分钟','到期后自动清除文字',null,()=>{hidden=true;temporary=true;draw();d.close();}));

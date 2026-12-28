@@ -41,13 +41,23 @@ class WebJourneyTest : DeviceTest() {
             scenario.onActivity { activity = it }
             val version = WebView.getCurrentWebViewPackage()?.versionName.orEmpty()
             assertTrue("WebView 105+ required, found $version", (version.substringBefore('.').toIntOrNull() ?: 0) >= 105)
-            await("local WebView and native bridge", 35_000) {
-                js("location.href === 'https://appassets.androidplatform.net/assets/index.html' && " +
-                    "!!window.B?.native && !!B.state?.today && Array.isArray(B.errors)", loading = true) == true
+            try {
+                await("application window focus", 25_000) { windowMatches { it.hasWindowFocus() } }
+                await("local WebView and native bridge", 35_000) {
+                    js("location.href === 'https://appassets.androidplatform.net/assets/index.html' && " +
+                        "!!window.B?.native && !!B.state?.today && Array.isArray(B.errors)", loading = true) == true
+                }
+                page("home")
+                test()
+                expect("!!window.B?.state && Array.isArray(B.errors)")
+            } catch (failure: Throwable) {
+                // Only the isolated fixture emulator can reach this site. Keep secure pages private.
+                if (windowMatches { (it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) == 0 }) {
+                    val fd = instrument.uiAutomation.executeShellCommand("screencap -p /data/local/tmp/bib/failure-${SystemClock.uptimeMillis()}.png")
+                    ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
+                }
+                throw failure
             }
-            page("home")
-            test()
-            expect("!!window.B?.state && Array.isArray(B.errors)")
         }
     }
 
@@ -64,7 +74,7 @@ class WebJourneyTest : DeviceTest() {
         activity.runOnUiThread {
             activity.web.evaluateJavascript(script) { response.offer(it ?: "null") }
         }
-        val raw = response.poll(8, TimeUnit.SECONDS) ?: throw AssertionError("WebView did not answer")
+        val raw = response.poll(8, TimeUnit.SECONDS) ?: if (loading) return false else throw AssertionError("WebView did not answer")
         // The renderer may discard probes issued while it replaces about:blank.
         if (loading && raw == "null") return false
         check(raw != "null") { "WebView probe failed: $expression" }
