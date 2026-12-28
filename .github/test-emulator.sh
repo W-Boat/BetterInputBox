@@ -16,8 +16,8 @@ adb shell wm dismiss-keyguard
 adb shell settings put system screen_off_timeout 1800000
 adb shell settings put global stay_on_while_plugged_in 7
 # Keep a realistic 400 dp layout without forcing the CPU renderer to draw a 1080p launcher.
-adb shell wm size 720x1500
-adb shell wm density 288
+adb shell wm size 600x1260
+adb shell wm density 240
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 adb install -r -t BetterInputBox.apk

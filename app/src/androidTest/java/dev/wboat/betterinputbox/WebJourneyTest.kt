@@ -50,9 +50,26 @@ class WebJourneyTest : DeviceTest() {
                         "!!window.B?.native && !!B.state?.today && Array.isArray(B.errors)", loading = true) == true
                 }
                 page("home")
+                // No input values, record content or model settings are captured here.
+                js("""(() => {
+                    window.fixtureTouches = [];
+                    for (const type of ['pointerdown','pointerup','pointercancel','click','contextmenu']) {
+                        document.addEventListener(type, event => {
+                            const target = event.target.closest?.('button,input,textarea');
+                            const label = target?.id || target?.localName || event.target.localName;
+                            window.fixtureTouches.push([type, label, Math.round(event.timeStamp)]);
+                            if (window.fixtureTouches.length > 8) window.fixtureTouches.shift();
+                        }, {capture:true, passive:true});
+                    }
+                    return true;
+                })()""")
                 test()
                 expect("!!window.B?.state && Array.isArray(B.errors)")
             } catch (failure: Throwable) {
+                runCatching {
+                    val trace = js("[window.fixtureTouches, page?.dataset.page, !!document.querySelector('dialog[open]'), document.hasFocus()]")
+                    android.util.Log.i("Journey", "Last events $trace")
+                }
                 // Only the isolated fixture emulator can reach this site. Keep secure pages private.
                 if (windowMatches { (it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) == 0 }) {
                     val fd = instrument.uiAutomation.executeShellCommand("screencap -p /data/local/tmp/bib/failure-${SystemClock.uptimeMillis()}.png")
@@ -165,12 +182,17 @@ class WebJourneyTest : DeviceTest() {
     }
 
     private fun gesture(from: PointF, holdMs: Long = 75, to: PointF? = null) {
+        await("foreground touch target") { windowMatches { it.hasWindowFocus() && it.web.isShown } }
+        val pointer = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER }
         val start = SystemClock.uptimeMillis()
         fun send(action: Int, point: PointF) {
-            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, point.x, point.y, 0)
+            val coords = MotionEvent.PointerCoords().apply {
+                x = point.x; y = point.y; pressure = if (action == MotionEvent.ACTION_UP) 0f else 1f; size = 0.1f
+            }
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, 1,
+                arrayOf(pointer), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
             try {
-                event.source = InputDevice.SOURCE_TOUCHSCREEN
-                assertTrue("Touch dispatch failed", instrument.uiAutomation.injectInputEvent(event, true))
+                assertTrue("Touch dispatch failed", instrument.uiAutomation.injectInputEvent(event, false))
             } finally { event.recycle() }
         }
         send(MotionEvent.ACTION_DOWN, from)
@@ -181,6 +203,7 @@ class WebJourneyTest : DeviceTest() {
                 send(MotionEvent.ACTION_MOVE, PointF(from.x, from.y + (to.y - from.y) * step / 16f))
             }
         } finally { send(MotionEvent.ACTION_UP, to ?: from) }
+        android.util.Log.i("Journey", "Dispatched at $from in ${SystemClock.uptimeMillis()-start} ms")
     }
 
     private fun tap(selector: String, text: String? = null) {

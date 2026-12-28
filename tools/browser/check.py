@@ -55,6 +55,25 @@ def case(browser, width=390, height=810, dark=False, video=False):
         tap('#send')
     def back():
         page.evaluate('B.handleBack()');page.wait_for_timeout(485 if video else 321)
+    def verify_filter_scroll():
+        # A tap would auto-scroll the element, hiding a broken horizontal swipe on phones.
+        strip=page.locator('.page.active .scroll-strip')
+        rect=strip.bounding_box()
+        y=rect['y']+rect['height']*.4
+        cdp=context.new_cdp_session(page)
+        try:
+            for step in range(21):
+                kind='touchStart' if step==0 else 'touchEnd' if step==20 else 'touchMove'
+                points=[] if step==20 else [{'x':rect['x']+rect['width']*(.89-step*.038),'y':y}]
+                cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':points})
+                page.wait_for_timeout(18)
+        finally:
+            cdp.detach()
+        page.wait_for_timeout(500)
+        assert strip.evaluate('''s=>s.scrollLeft>0 && s.querySelector('button:last-child').getBoundingClientRect().right<=innerWidth
+            && s.querySelector('button').getAttribute('aria-checked')==='true' ''')
+        tap('.scroll-strip button:last-child')
+        assert strip.locator('button:last-child').get_attribute('aria-checked')=='true'
     try:
         page.goto(URL+'index.html');page.wait_for_function('!!window.B?.state');page.evaluate('document.fonts.ready');active('home');shot('empty')
         tap('.sig-kitten');send('快递 电话 洗');active('meanings');shot('meanings');tap('#resolve');active('home')
@@ -62,7 +81,9 @@ def case(browser, width=390, height=810, dark=False, video=False):
         send('河边的风很舒服，想在这里再走一会儿。');tap('.task:has-text("取快递")');shot('today')
         page.wait_for_function('B.state.todos.some(t=>t.done)');tap('.task:has-text("取快递")');page.wait_for_function('B.state.todos.every(t=>!t.done)')
         tap('.task:has-text("取快递")',650);active('edit');tap('[role=switch]');shot('edit');tap('#save-task');active('home')
-        tap('#history');active('history');shot('history');back();tap('#search');active('search');shot('search');tap('.library-entry');active('detail');shot('detail');back();back();
+        tap('#history');active('history');shot('history');back();tap('#search');active('search');shot('search');tap('.library-entry');active('detail');shot('detail');back()
+        if not video:verify_filter_scroll()
+        back()
         tap('#settings');active('settings');shot('settings');tap('#alerts');active('alerts');shot('alerts');back();tap('#models');active('models');shot('models');back();tap('#words');active('words');shot('words');back();
         tap('.mc-strip button:last-child');shot('dark');back();shot('home-dark');tap('#more');shot('more');back();tap('#calendar');active('calendar');shot('calendar');tap('[data-cal=new]');shot('calendar-edit');back();back();
         if not video:
